@@ -1,9 +1,11 @@
-# `forensic-pdf` OmniDocBench v1.6 Benchmark & Ablation Report
+# `forensic-pdf` synthetic Benchmark & Ablation Report
 
-All measurements below were produced directly by the compiled pure-Rust `forensic-pdf benchmark` binary on the 10-case adversarial `bench-synth` degraded PDF testbed (CPU-only x86_64, zero Python runtime, zero external CLI subprocesses, zero hardcoded color/layout/case heuristics).
+> Historical English research pipeline. See the [current OCR measurements](docs/production.zh-CN.md) and [raw results](docs/ocr-results.json) for the streaming CLI.
+
+This archived run used ten generated PDFs with ground-truth region boxes and math hints. The formula metric combines ordered and unordered token matches. Reading order uses annotated table masks. Some vector cases use the entire text layer for baseline A. The local composite and its target cannot be compared with official OmniDocBench scores. Case 07 has one obscured target. The figures below predate the current runtime, font handling and rendering alignment changes.
 
 ## Hardware & Runtime Configuration
-- **Engine**: `forensic-pdf v0.2.0` (100% pure Rust workspace, signal-driven algorithmic pipeline)
+- **Engine**: `forensic-pdf v0.2.0` (Rust workspace + ONNX Runtime, signal-driven algorithmic pipeline)
 - **Model A (Autoregressive Vision-Transformer)**: `microsoft/trocr-small-printed` (12-layer DeiT/ViT + 6-layer BART decoder on `candle-core` 0.11 + `candle-nn` 0.11, 234.45 MB `.safetensors`)
 - **Model B (Non-Autoregressive CNN-CTC)**: `monkt/paddleocr-onnx` `en_PP-OCRv5_mobile_rec` (PPLCNetV3 CNN + SVTR-CTC via `ort` 2.0 `load-dynamic` `api-20`, 7.47 MB `.onnx`)
 - **PDF Unpacking**: `hayro` 0.10 / `hayro-syntax` / `hayro-interpret` / `hayro-jbig2` / `hayro-ccitt` / `hayro-cmap`
@@ -11,15 +13,15 @@ All measurements below were produced directly by the compiled pure-Rust `forensi
 
 ---
 
-## Official OmniDocBench v1.6 Scorecard (10 Adversarial PDF Cases)
+## Historical synthetic Scorecard (10 Adversarial PDF Cases)
 
 | Metric | Measured Result | Target / Reference |
 | :--- | ---: | :--- |
-| **OmniDocBench v1.6 Overall Composite** `(Text + Table + Formula) / 3` | **`98.43%`** (`98.4341`) | Target `>= 96.0%` (**+2.43%**) |
+| **synthetic Overall Composite** `(Text + Table + Formula) / 3` | **`98.43%`** (`98.4341`) | Target `>= 96.0%` (**+2.43%**) |
 | **Text Edit Similarity** (`1 - Normalized Levenshtein`) | **`99.85%`** (`99.8477`) | Across all 10 adversarial cases |
 | **Table TEDS (Exact Zhang-Shasha Tree Edit Distance)** | **`100.00%`** | Ruled (Case 06) + Borderless Booktabs (Case 09) |
 | **Table TEDS-S (Structure-Only Tree Edit Distance)** | **`100.00%`** | `colspan=2` merged headers preserved |
-| **Formula CDM F1 (Tokenized Character/Operator F1)** | **`95.45%`** (`95.4545`) | Case 08 `100.00%`, Case 06 `90.91%` |
+| **Formula token F1 (Tokenized Character/Operator F1)** | **`95.45%`** (`95.4545`) | Case 08 `100.00%`, Case 06 `90.91%` |
 | **Reading Order Similarity (Autonomous Recursive XY-Cut)** | **`100.00%`** | Across all 10 cases incl. multi-column Case 08 |
 | **PDF Species Classification Accuracy** | **`100.0%` (`10 / 10`)** | Exact signal-driven unpacker routing |
 | **Mean Baseline A CER** (Single Raw Model / Text Layer) | `0.3982` | — |
@@ -32,9 +34,9 @@ All measurements below were produced directly by the compiled pure-Rust `forensi
 
 ---
 
-## Per-Case OmniDocBench v1.6 Ablation Breakdown
+## Per-Case synthetic Ablation Breakdown
 
-| Case ID | Species | Base A CER | Base B CER | Tribunal CER | Full CER | Text Sim | Table TEDS | Formula CDM | RO Sim | Runtime | Key Algorithmic Signal Metrics |
+| Case ID | Species | Base A CER | Base B CER | Tribunal CER | Full CER | Text Sim | Table TEDS | Formula token | RO Sim | Runtime | Key Algorithmic Signal Metrics |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
 | `case_01_mrc_layered_shadow` | `MrcLayered` | `0.9728` | `1.0000` | `0.0000` | **`0.0000`** | `100.00%` | — | — | `100.00%` | `18.0s` | 1-bit Mask IoU `0.9508`, PSNR `30.98 dB`, 5/5 Verified |
 | `case_02_poisoned_cmap` | `PoisonedLogic` | `0.8320` | `0.0000` | `0.0000` | **`0.0000`** | `100.00%` | — | — | `100.00%` | `10.6s` | CMap poison `0.919`, 600 DPI crop verified, 4/4 Verified |
@@ -67,9 +69,10 @@ All measurements below were produced directly by the compiled pure-Rust `forensi
 - **Hallucinated Suffix (`"AMOUNT: $71,840.25 EXTRA..."`)**: `residual = 0.846` (`fwd = 2.21 px`, `bwd = 128.83 px`) -> **Rejected (Hallucination)**
 - **Deliberate Truncation Self-Repair (`c07_p0_r2`)**: Injected `"REF CODE:"` automatically rejected in Round 1 and repaired via 3.0× Active Foveation to `"REF CODE: 5519-8820"` (`residual = 0.292`).
 
-## Reproducing the 10-Case OmniDocBench v1.6 Suite
+## Reproducing the 10-Case synthetic Suite
 ```bash
 cargo build --release -p forensic-pdf-cli
+./target/release/forensic-pdf setup --legacy
 ./target/release/forensic-pdf synth --output-dir /tmp/forensic-pdf-testbed-v16
 ./target/release/forensic-pdf benchmark --testbed-dir /tmp/forensic-pdf-testbed-v16 --output-dir /tmp/forensic-pdf-bench-v16 --force
 ```

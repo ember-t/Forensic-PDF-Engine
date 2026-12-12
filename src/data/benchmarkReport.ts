@@ -2,7 +2,7 @@ import type { BenchmarkSuiteData } from '../types/forensic';
 
 export const BENCHMARK_SUITE: BenchmarkSuiteData = {
   engineVersion: 'forensic-pdf v0.2.0',
-  runtimeSpec: '100% Pure Rust · Zero Python · Zero External CLI Subprocesses · Zero Hardcoding',
+  runtimeSpec: 'Historical synthetic results · Rust + ONNX Runtime',
   hardwareTarget: 'CPU Execution (Candle + ONNX Runtime v2.0 Dynamic)',
   modelASpec: 'candle-core / candle-nn 0.11 · microsoft/trocr-small-printed (234.45 MB .safetensors)',
   modelBSpec: 'ort 2.0 (api-20) · monkt/paddleocr-onnx en_PP-OCRv5_mobile_rec (7.47 MB .onnx)',
@@ -92,21 +92,21 @@ export const BENCHMARK_SUITE: BenchmarkSuiteData = {
       layer: 'Layer 6 · Inverse-Rendering Closed Loop',
       role: 'Zero-pad scale-exact ab_glyph + tiny-skia vector reverse typesetter, LaTeX operator spacing synthesis, scale-adaptive stroke dilation + FFT phase alignment, 600 DPI crop verification, and 3-round self-repair.',
       keyCrates: ['ab_glyph', 'tiny-skia', 'rustfft'],
-      verifiedGate: 'Case 08 Formula CDM 100.00% · Case 07 Hallucination Recall 1.0000',
+      verifiedGate: 'Case 08 Formula token F1 100.00% · Case 07 Hallucination Recall 1.0000',
     },
     {
       name: 'crates/bench-synth',
-      layer: 'Layer 7 · OmniDocBench v1.6 Testbed & Evaluator',
-      role: 'Pure-Rust generator for 10 adversarial PDF archetypes plus official OmniDocBench v1.6 evaluator: exact Zhang-Shasha Tree Edit Distance (TEDS / TEDS-S), Formula CDM F1, Reading Order Sim, and CER/WER.',
+      layer: 'Layer 7 · Synthetic Testbed & Evaluator',
+      role: 'Pure-Rust generator for 10 adversarial PDF archetypes plus local synthetic evaluator: exact Zhang-Shasha Tree Edit Distance (TEDS / TEDS-S), Formula token F1, Reading Order Sim, and CER/WER.',
       keyCrates: ['ab_glyph', 'tiny-skia', 'image'],
       verifiedGate: '10/10 PDFs deterministic · 6/6 Rust unit & algorithmic vision tests passing',
     },
     {
       name: 'crates/cli',
       layer: 'Layer 8 · Signal-Driven Orchestrator',
-      role: 'Single-process CLI (synth, analyze, benchmark) coordinating PageSignalProfile routing, per-case checkpointing, ablation sweeps, and OmniDocBench v1.6 audit reporting.',
+      role: 'Single-process CLI (synth, analyze, benchmark) coordinating PageSignalProfile routing, per-case checkpointing, ablation sweeps, and Synthetic audit reporting.',
       keyCrates: ['clap', 'rayon', 'serde_json'],
-      verifiedGate: 'OmniDocBench v1.6 Overall 98.43% · Mean Full CER 0.0095 · 203.6s total',
+      verifiedGate: 'Synthetic Overall 98.43% · Mean Full CER 0.0095 · 203.6s total',
     },
   ],
   cases: [
@@ -662,10 +662,10 @@ export const BENCHMARK_SUITE: BenchmarkSuiteData = {
       degradationSummary:
         '4×3 financial-scientific table featuring a merged colspan=2 header cell, crisp grid rulings under scan noise, and subscript/superscript inline mathematical identities.',
       pipelinePathSummary:
-        'Unified R*-Tree + morphological ruling solver reconstructed exact 4×3 topology (Zhang-Shasha TEDS 100.00%, TEDS-S 100.00%) -> scale-exact inverse rendering lifted Formula CDM to 90.91% and cut CER 0.0870 -> 0.0580.',
+        'Unified R*-Tree + morphological ruling solver reconstructed exact 4×3 topology (Zhang-Shasha TEDS 100.00%, TEDS-S 100.00%) -> scale-exact inverse rendering lifted Formula token F1 to 90.91% and cut CER 0.0870 -> 0.0580.',
       diagnostics: [
         { label: 'Table TEDS / S', value: '100% / 100%', detail: 'Exact Zhang-Shasha 4×3 tree, colspan=2 preserved' },
-        { label: 'Formula CDM', value: '90.91%', detail: 'Inverse-render loop beat Tribunal baseline by 33%' },
+        { label: 'Formula token F1', value: '90.91%', detail: 'Inverse-render loop beat Tribunal baseline by 33%' },
         { label: 'PSNR Gain', value: '12.06 -> 36.54 dB', detail: 'Local illumination normalization cleaned grid scan' },
         { label: 'Elapsed Compute', value: '29.8 s', detail: '13 Verified · 2 Corrected · mean residual 0.126' },
       ],
@@ -893,11 +893,11 @@ export const BENCHMARK_SUITE: BenchmarkSuiteData = {
       readingOrderSimilarity: 100.0,
       hallucinationRecall: null,
       degradationSummary:
-        'OmniDocBench v1.6 academic paper archetype: full-width banner above two balanced columns containing 3 display math identities under uneven scanner lighting.',
+        'Synthetic academic paper archetype: full-width banner above two balanced columns containing 3 display math identities under uneven scanner lighting.',
       pipelinePathSummary:
-        'Autonomous Recursive XY-Cut separated full-width title from left/right column gutters (Reading Order 100.00%) -> Zero-pad scale-exact inverse rendering with LaTeX binary-operator synthesis achieved 100.00% Formula CDM.',
+        'Autonomous Recursive XY-Cut separated full-width title from left/right column gutters (Reading Order 100.00%) -> Zero-pad scale-exact inverse rendering with LaTeX binary-operator synthesis achieved 100.00% Formula token F1.',
       diagnostics: [
-        { label: 'Formula CDM', value: '100.00%', detail: 'All 3 display formulas exact (E=m*c^2, y=a*x^2+b, f(t)=2t+9)' },
+        { label: 'Formula token F1', value: '100.00%', detail: 'All 3 display formulas exact (E=m*c^2, y=a*x^2+b, f(t)=2t+9)' },
         { label: 'Reading Order', value: '100.00%', detail: 'Autonomous Recursive XY-Cut two-column gutter split' },
         { label: 'Text Edit Sim', value: '100.00%', detail: 'PSNR 12.24 -> 32.61 dB (+20.37 dB)' },
         { label: 'Audit Status', value: '12V · 1C', detail: 'Mean residual 0.210 · 30.7 s execution' },
@@ -1160,7 +1160,7 @@ export const BENCHMARK_SUITE: BenchmarkSuiteData = {
       readingOrderSimilarity: 100.0,
       hallucinationRecall: null,
       degradationSummary:
-        'OmniDocBench v1.6 academic Booktabs archetype: toprule, midrule, and bottomrule ONLY (zero vertical column dividers) with a centered colspan=2 header.',
+        'Synthetic academic Booktabs archetype: toprule, midrule, and bottomrule ONLY (zero vertical column dividers) with a centered colspan=2 header.',
       pipelinePathSummary:
         'Body-row vertical whitespace river projection discovered all 3 columns without vertical rulings -> R*-Tree ink-bridge query detected colspan=2 header -> tighten_cell_bbox_in_rules achieved 100.00% Zhang-Shasha TEDS.',
       diagnostics: [

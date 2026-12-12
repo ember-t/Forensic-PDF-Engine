@@ -38,11 +38,15 @@ pub struct RenderVerifier {
 
 impl RenderVerifier {
     pub fn new() -> Self {
-        Self {
-            renderer: VectorReverseRenderer::new().expect("load system TTF fonts for reverse rendering"),
+        Self::try_new().expect("load system TTF fonts for reverse rendering")
+    }
+
+    pub fn try_new() -> Result<Self> {
+        Ok(Self {
+            renderer: VectorReverseRenderer::new()?,
             accept_threshold: 0.44,
             reject_threshold: 0.56,
-        }
+        })
     }
 
     /// Evaluate a single candidate text hypothesis directly against an observed RGB crop.
@@ -411,16 +415,11 @@ mod tests {
     use super::*;
     use bench_synth::{compute_hallucination_recall, GroundTruthDocument};
     use doc_ir::ForensicDocument;
-    use std::path::PathBuf;
     use vision_phys::synthesize_physical_views;
 
-    fn load_manifest() -> (PathBuf, Vec<GroundTruthDocument>) {
-        let dir = PathBuf::from("/tmp/forensic-pdf-testbed");
-        if !dir.join("ground_truth_manifest.json").exists() {
-            bench_synth::generate_full_testbed(&dir).unwrap();
-        }
-        let raw = std::fs::read_to_string(dir.join("ground_truth_manifest.json")).unwrap();
-        let docs: Vec<GroundTruthDocument> = serde_json::from_str(&raw).unwrap();
+    fn load_manifest() -> (bench_synth::TempDir, Vec<GroundTruthDocument>) {
+        let dir = bench_synth::tempdir().unwrap();
+        let docs = bench_synth::generate_full_testbed(dir.path()).unwrap();
         (dir, docs)
     }
 
@@ -432,7 +431,7 @@ mod tests {
             .find(|d| d.case_id == "case_07_adversarial_occlusion")
             .unwrap();
         let unpacker = pdf_forensics::PdfForensicUnpacker::from_file(
-            &dir.join("case_07_adversarial_occlusion.pdf"),
+            &dir.path().join("case_07_adversarial_occlusion.pdf"),
         )
         .unwrap();
         let assets = unpacker.unpack_page(0).unwrap();
@@ -511,6 +510,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires forensic-pdf setup --legacy"]
     fn phase3_adversarial_gate_case07_and_closed_loop_self_repair() {
         let (dir, docs) = load_manifest();
         let case07 = docs
@@ -522,7 +522,7 @@ mod tests {
         let verifier = RenderVerifier::new();
 
         let unpacker = pdf_forensics::PdfForensicUnpacker::from_file(
-            &dir.join("case_07_adversarial_occlusion.pdf"),
+            &dir.path().join("case_07_adversarial_occlusion.pdf"),
         )
         .unwrap();
         let assets = unpacker.unpack_page(0).unwrap();

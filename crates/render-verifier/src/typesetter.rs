@@ -18,9 +18,12 @@ impl VectorReverseRenderer {
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
             "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
         ])?;
         let mono_bytes = load_first_existing(&[
             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+            "C:/Windows/Fonts/consola.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         ])
         .unwrap_or_else(|_| regular_bytes.clone());
@@ -269,7 +272,7 @@ impl VectorReverseRenderer {
             return Ok(GrayImage::from_pixel(target_w.max(1), target_h.max(1), Luma([255])));
         }
 
-        let (ox0, oy0, _ow, oh) = orig_ink_bbox.unwrap_or((
+        let (ox0, oy0, ow, oh) = orig_ink_bbox.unwrap_or((
             2,
             2,
             target_w.saturating_sub(4).max(1),
@@ -277,7 +280,19 @@ impl VectorReverseRenderer {
         ));
 
         let scale = (oh.max(8) as f32 / tight.height().max(1) as f32).clamp(0.25, 4.0);
-        let new_w = ((tight.width() as f32 * scale).round() as u32).max(1);
+        // Thresholding and subpixel antialiasing shift the top and bottom ink
+        // bounds by up to one pixel each. Extrapolating that height error along
+        // a whole line misaligns every glyph. Fit both axes only inside this
+        // uncertainty interval, leaving overlong/short hypotheses penalized.
+        let predicted_w = ((tight.width() as f32 * scale).round() as u32).max(1);
+        let tolerance = (2.0 / oh.max(1) as f32).min(0.10);
+        let new_w = if orig_ink_bbox.is_some()
+            && predicted_w.abs_diff(ow) as f32 <= tolerance * ow as f32
+        {
+            ow.max(1)
+        } else {
+            predicted_w
+        };
         let new_h = ((tight.height() as f32 * scale).round() as u32).max(1);
         let resized = image::imageops::resize(&tight, new_w, new_h, FilterType::Triangle);
 

@@ -3,7 +3,7 @@ use crate::types::GroundTruthTable;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// Official OmniDocBench v1.6 component & composite evaluation report (all scores scaled 0.0..=100.0).
+/// Internal synthetic component & composite evaluation report (all scores scaled 0.0..=100.0).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OmniDocBenchScore {
     /// Text Edit Similarity: `(1 - NormalizedEditDist) * 100`.
@@ -12,11 +12,11 @@ pub struct OmniDocBenchScore {
     pub table_teds: f64,
     /// Table Structure-only TEDS-S (HTML tag + rowspan/colspan tree similarity).
     pub table_teds_structure: f64,
-    /// Mathematical Formula Character Detection Matching (CDM) F1 score in [0, 100].
+    /// Formula token proxy F1 score in [0, 100].
     pub formula_cdm: f64,
     /// Reading Order Sequence Similarity `(1 - ReadingOrderEditDist) * 100`.
     pub reading_order_similarity: f64,
-    /// Official OmniDocBench v1.5/v1.6 Composite Overall Score:
+    /// Internal Composite Overall Score:
     /// `((1 - TextEdit) * 100 + TableTEDS + FormulaCDM) / 3.0`
     pub overall_score: f64,
 }
@@ -314,8 +314,8 @@ pub fn tokenize_math_symbols(expr: &str) -> Vec<String> {
     tokens
 }
 
-/// OmniDocBench Formula CDM (Character Detection Matching) F1 score in [0.0, 100.0].
-/// Evaluates both visual symbol presence (bipartite multiset recall/precision) and structural
+/// Local formula token proxy (not the official visual CDM) F1 score in [0.0, 100.0].
+/// Evaluates both token presence (bipartite multiset recall/precision) and structural
 /// order preservation (normalized token sequence LCS/edit agreement).
 pub fn compute_formula_cdm(reference: &str, hypothesis: &str) -> f64 {
     let ref_toks = tokenize_math_symbols(reference);

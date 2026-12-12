@@ -1,3 +1,4 @@
+mod ocr;
 use anyhow::Result;
 use bench_synth::{
     compute_cer, compute_formula_cdm, compute_hallucination_recall,
@@ -27,7 +28,7 @@ use vision_phys::{
 #[command(
     name = "forensic-pdf",
     version,
-    about = "100% pure-Rust high-fidelity forensic PDF document reconstruction & zero-silent-hallucination engine"
+    about = "Local document OCR and experimental PDF forensics"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -36,23 +37,39 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Commands {
-    /// Generate the reproducible 10-case pure-Rust OmniDocBench v1.6 degraded PDF testbed
+    /// Offline multilingual PDF/image OCR. Streams start/page/done/error JSON events
+    Ocr(ocr::Options),
+    /// Verify the offline cache and exercise both PP-OCRv6 networks
+    Doctor {
+        #[arg(long)]
+        tiny: bool,
+    },
+    /// Download and verify pinned PP-OCRv6 Small and ONNX Runtime for offline use
+    Setup {
+        /// Install the lower-cost Tiny model pair instead of Small
+        #[arg(long)]
+        tiny: bool,
+        /// Also provision the English experimental dual-model pipeline
+        #[arg(long)]
+        legacy: bool,
+    },
+    /// Generate ten synthetic PDF regression cases
     Synth {
-        #[arg(long, default_value = "/tmp/forensic-pdf-testbed-v16")]
+        #[arg(long, default_value = "testbed")]
         output_dir: PathBuf,
     },
-    /// Run full forensic analysis on a single PDF document and export JSON, Markdown, HTML, and visual evidence
+    /// Experimental English dual-model forensic analysis (requires setup --legacy)
     Analyze {
         /// Input PDF path
         pdf: PathBuf,
-        #[arg(long, default_value = "/tmp/forensic-pdf-out")]
+        #[arg(long, default_value = "artifacts/analysis")]
         output_dir: PathBuf,
     },
-    /// Execute end-to-end 10-case OmniDocBench v1.6 ablation benchmarks and export structured JSON
+    /// Synthetic ablation using ground-truth boxes (requires setup --legacy)
     Benchmark {
-        #[arg(long, default_value = "/tmp/forensic-pdf-testbed-v16")]
+        #[arg(long, default_value = "testbed")]
         testbed_dir: PathBuf,
-        #[arg(long, default_value = "/tmp/forensic-pdf-bench-v16")]
+        #[arg(long, default_value = "artifacts/benchmark")]
         output_dir: PathBuf,
         /// Recompute all cases even if per-case checkpoint files already exist
         #[arg(long, default_value_t = false)]
@@ -105,15 +122,15 @@ pub struct CaseAblationMetrics {
     pub tribunal_multiview_wer: f64,
     pub full_engine_cer: f64,
     pub full_engine_wer: f64,
-    /// OmniDocBench v1.6 Text Edit Similarity `(1 - NormEdit) * 100`
+    /// Synthetic Text Edit Similarity `(1 - NormEdit) * 100`
     pub text_edit_similarity: f64,
     /// Legacy 0..1 TEDS kept for backward compatibility (equals table_teds / 100)
     pub teds: Option<f64>,
-    /// Official OmniDocBench v1.6 Zhang-Shasha Table TEDS (0..100)
+    /// Synthetic Zhang-Shasha Table TEDS (0..100)
     pub table_teds: Option<f64>,
-    /// Official OmniDocBench v1.6 Structure-Only Table TEDS-S (0..100)
+    /// Synthetic Structure-Only Table TEDS-S (0..100)
     pub table_teds_structure: Option<f64>,
-    /// Official OmniDocBench v1.6 Formula CDM F1 (0..100)
+    /// Synthetic Formula token F1 (0..100)
     pub formula_cdm: Option<f64>,
     /// Autonomous Recursive XY-Cut Reading Order Sequence Similarity (0..100)
     pub reading_order_similarity: f64,
@@ -141,6 +158,7 @@ pub struct CaseAblationMetrics {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BenchmarkSuiteReport {
+    pub evaluation_protocol: String,
     pub engine_version: String,
     pub runtime_backend: String,
     pub model_a: String,
@@ -160,13 +178,14 @@ pub struct SuiteSummary {
     pub mean_full_engine_wer: f64,
     pub case06_table_teds: f64,
     pub case07_hallucination_intercept_recall: f64,
-    /// Official OmniDocBench v1.6 Composite Evaluation Score
+    /// Synthetic Composite Evaluation Score
     pub omnidoc_v16: OmniDocBenchScore,
     pub total_elapsed_ms: u64,
 }
 
-fn main() -> Result<()> {
+fn main() -> Result<std::process::ExitCode> {
     tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
@@ -175,17 +194,31 @@ fn main() -> Result<()> {
 
     let cli = Cli::parse();
     match cli.command {
+        Commands::Ocr(options) => return ocr::run(options).map(std::process::ExitCode::from),
+        Commands::Doctor { tiny } => {
+            let root = neural_tribunal::default_cache_dir();
+            let mut ocr = neural_tribunal::ppocr_v6::PageOcr::load(&root, 2, tiny)?;
+            let white = RgbImage::from_pixel(320, 48, Rgb([255; 3]));
+            ocr.detect(&white)?;
+            ocr.recognize(&white)?;
+            println!("OK: PP-OCRv6 {} detector + recognizer, ORT 1.31 CPU, {}", if tiny { "Tiny" } else { "Small" }, root.display());
+        }
+        Commands::Setup { tiny, legacy } => {
+            let root = neural_tribunal::default_cache_dir();
+            neural_tribunal::weights::setup(&root, tiny, legacy)?;
+            println!("Verified model files in {}", root.display());
+        }
         Commands::Synth { output_dir } => {
             let docs = generate_full_testbed(&output_dir)?;
             println!(
-                "Generated {} OmniDocBench v1.6 forensic PDF testbed cases in {}",
+                "Generated {} synthetic PDF cases in {}",
                 docs.len(),
                 output_dir.display()
             );
         }
         Commands::Analyze { pdf, output_dir } => {
             let mut tribunal = NeuralTribunal::load_default()?;
-            let verifier = RenderVerifier::new();
+            let verifier = RenderVerifier::try_new()?;
             let doc = analyze_pdf_document(&pdf, &output_dir, &mut tribunal, &verifier, None)?;
             println!(
                 "Analyzed {} ({} pages, {} spans, {} stitch edges) -> {}",
@@ -204,7 +237,7 @@ fn main() -> Result<()> {
             run_full_benchmark(&testbed_dir, &output_dir, force)?;
         }
     }
-    Ok(())
+    Ok(std::process::ExitCode::SUCCESS)
 }
 
 /// Analyze an arbitrary PDF document end-to-end using continuous physical signals, Recursive XY-Cut
@@ -545,7 +578,7 @@ fn evaluate_page_reading_order(
     compute_reading_order_similarity(&gt_ids, &pred_ids)
 }
 
-/// Run the full 10-case OmniDocBench v1.6 ablation benchmark suite against Ground Truth manifest.
+/// Run the full 10-case Synthetic ablation benchmark suite against Ground Truth manifest.
 fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Result<()> {
     let suite_t0 = Instant::now();
     std::fs::create_dir_all(output_dir)?;
@@ -559,17 +592,22 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
     let gt_docs: Vec<GroundTruthDocument> = serde_json::from_str(&manifest_raw)?;
 
     let mut tribunal = NeuralTribunal::load_default()?;
-    let verifier = RenderVerifier::new();
+    let verifier = RenderVerifier::try_new()?;
 
     let mut case_metrics = Vec::new();
 
     for gt in &gt_docs {
+        // The manifest is generated locally, but IDs are also used in output filenames.
+        ocr::validate_id(&gt.case_id)?;
+        for region in &gt.regions {
+            ocr::validate_id(&region.id)?;
+        }
         let checkpoint_path = output_dir.join(format!("{}_metrics.json", gt.case_id));
         if !force && checkpoint_path.exists() {
             if let Ok(raw) = std::fs::read_to_string(&checkpoint_path) {
                 if let Ok(cached) = serde_json::from_str::<CaseAblationMetrics>(&raw) {
                     println!(
-                        "[{}] (cached) TextSim={:.2}% | TEDS={:?} | FormulaCDM={:?} | RO={:.2}%",
+                        "[{}] (cached) TextSim={:.2}% | TEDS={:?} | FormulaTokenF1={:?} | RO={:.2}%",
                         cached.case_id,
                         cached.text_edit_similarity,
                         cached.table_teds,
@@ -583,13 +621,14 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
         }
 
         let t0 = Instant::now();
-        let pdf_path = if Path::new(&gt.pdf_path).is_absolute() {
+        let pdf_path = if Path::new(&gt.pdf_path).is_file() {
             PathBuf::from(&gt.pdf_path)
         } else {
             testbed_dir.join(&gt.pdf_path)
         };
         let unpacker = PdfForensicUnpacker::from_file(&pdf_path)?;
         let num_pages = unpacker.page_count();
+        anyhow::ensure!(num_pages > 0, "empty PDF");
 
         let mut page_assets = Vec::with_capacity(num_pages);
         for p in 0..num_pages {
@@ -616,7 +655,7 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
             let arch = run_cross_page_lucky_imaging(&grays);
             let enhanced: Vec<RgbImage> = arch.enhanced_pages.iter().map(gray_to_rgb).collect();
             if let Some(gt_png) = gt.clean_reference_images.first() {
-                let p = if Path::new(gt_png).is_absolute() {
+                let p = if Path::new(gt_png).is_file() {
                     PathBuf::from(gt_png)
                 } else {
                     testbed_dir.join(gt_png)
@@ -665,7 +704,7 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
 
         if raw_psnr_db.is_none() {
             if let Some(gt_png) = gt.clean_reference_images.first() {
-                let p = if Path::new(gt_png).is_absolute() {
+                let p = if Path::new(gt_png).is_file() {
                     PathBuf::from(gt_png)
                 } else {
                     testbed_dir.join(gt_png)
@@ -726,7 +765,7 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
         let mut trib_str = String::new();
         let mut full_str = String::new();
 
-        // Separate OmniDocBench v1.6 text & formula accumulators
+        // Separate Synthetic text & formula accumulators
         let mut gt_text_only = String::new();
         let mut pred_text_only = String::new();
         let mut formula_cdm_scores: Vec<f64> = Vec::new();
@@ -1140,8 +1179,9 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
         .unwrap_or(0.0);
 
     let report = BenchmarkSuiteReport {
+        evaluation_protocol: "synthetic_oracle_boxes_with_formula_token_proxy".into(),
         engine_version: env!("CARGO_PKG_VERSION").to_string(),
-        runtime_backend: "Pure-Rust CPU (candle 0.11 + ort 2.0 load-dynamic + hayro 0.10 + rustfft 6.4)".to_string(),
+        runtime_backend: "CPU (candle 0.11 + ORT 1.31 load-dynamic + hayro 0.10 + rustfft 6.4)".to_string(),
         model_a: "microsoft/trocr-small-printed (DeiT/ViT + Autoregressive BART via candle)".to_string(),
         model_b: "monkt/paddleocr-onnx en_PP-OCRv5_mobile_rec (PPLCNetV3 CNN + SVTR-CTC via ort)".to_string(),
         cases: case_metrics,
@@ -1163,11 +1203,11 @@ fn run_full_benchmark(testbed_dir: &Path, output_dir: &Path, force: bool) -> Res
     let report_json = serde_json::to_string_pretty(&report)?;
     std::fs::write(output_dir.join("benchmark_results.json"), &report_json)?;
 
-    println!("\n=== FORENSIC-PDF 10-CASE OMNIDOCBENCH v1.6 SUMMARY ===");
-    println!("OmniDocBench v1.6 OVERALL:      {:.2}%", omnidoc_v16.overall_score);
+    println!("\n=== FORENSIC-PDF SYNTHETIC ORACLE-BOX SUMMARY ===");
+    println!("Synthetic OVERALL:      {:.2}%", omnidoc_v16.overall_score);
     println!("  Text Edit Similarity:         {:.2}%", omnidoc_v16.text_edit_similarity);
     println!("  Table TEDS (Zhang-Shasha):    {:.2}% (TEDS-S: {:.2}%)", omnidoc_v16.table_teds, omnidoc_v16.table_teds_structure);
-    println!("  Formula CDM F1:               {:.2}%", omnidoc_v16.formula_cdm);
+    println!("  Formula token F1:               {:.2}%", omnidoc_v16.formula_cdm);
     println!("  Reading Order Sim (XY-Cut):   {:.2}%", omnidoc_v16.reading_order_similarity);
     println!("Species Accuracy:               {:.1}%", report.summary.species_accuracy * 100.0);
     println!("Mean Baseline A CER:            {:.4}", report.summary.mean_baseline_a_cer);

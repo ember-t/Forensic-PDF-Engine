@@ -1,6 +1,9 @@
 # `forensic-pdf` Development Progress
 
-## Current Status: All Phases (0–4) Complete & Verified
+> These notes describe the original research prototype and include design proposals. For the current offline OCR pipeline, resource limits and validated results see [the runtime guide](README.md) and [engineering report](docs/production.zh-CN.md). Cargo.lock records the resolved dependencies.
+
+
+## Historical experiment log for phases 0–4
 
 ### Completed Milestones
 - [x] **Phase 0**: Environment probed (4 vCPU, 4.0 GiB RAM, CPU-only, `rustc 1.100.1`), 8-crate Cargo Workspace + `doc-ir` AST & `petgraph` cross-page stitching + 7-case `bench-synth` degraded PDF testbed & evaluator.

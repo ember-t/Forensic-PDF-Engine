@@ -1,6 +1,7 @@
 //! Geometric Dewarping, Beer-Lambert SVD Multi-Physical Views, Recursive XY-Cut Multi-Column Layout,
 //! and Unified Ruled + Booktabs/Borderless Table Skeleton Layer.
 pub mod dewarp;
+pub mod diffusion;
 pub mod layout;
 pub mod table;
 pub mod views;
@@ -22,9 +23,8 @@ mod tests {
 
     #[test]
     fn algorithmic_vision_suite_cases_04_06_08_09_10() {
-        let tmp = std::env::temp_dir().join("forensic_pdf_vision_v16_test");
-        let _ = std::fs::remove_dir_all(&tmp);
-        let docs = generate_full_testbed(&tmp).expect("generate 10-case testbed");
+        let tmp = bench_synth::tempdir().unwrap();
+        let docs = generate_full_testbed(tmp.path()).expect("generate 10-case testbed");
 
         // 1. Case 04: Red seal + blue ink + skew/curl
         let c4 = docs.iter().find(|d| d.case_id.starts_with("case_04")).unwrap();
@@ -140,7 +140,6 @@ mod tests {
             psnr10_enh
         );
         assert!(psnr10_enh > psnr10_raw + 3.0, "Case 10 Beer-Lambert+Dewarp PSNR must improve strongly");
-        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
 

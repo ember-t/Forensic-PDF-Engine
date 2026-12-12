@@ -128,7 +128,8 @@ impl PdfForensicUnpacker {
             .get(page_index)
             .ok_or_else(|| anyhow!("page index {} out of range", page_index))?;
 
-        let scale = (dpi / 72.0).max(0.5);
+        let (w,h) = page.render_dimensions();
+        let scale = checked_scale(w, h, dpi)?;
         let cache = RenderCache::new();
         let interp_settings = InterpreterSettings::default();
         let render_settings = RenderSettings::default();
@@ -203,6 +204,21 @@ impl PdfForensicUnpacker {
     }
 }
 
+// Hayro casts each scaled dimension to u16 before allocating the render context.
+// Validate first to avoid truncation, zero-sized targets and excessive allocations.
+fn checked_scale(w: f32, h: f32, dpi: f32) -> Result<f32> {
+    let scale = dpi / 72.;
+    let (width, height) = ((w * scale).floor(), (h * scale).floor());
+    anyhow::ensure!(
+        dpi.is_finite() && dpi > 0.
+            && (1.0..=16384.0).contains(&width)
+            && (1.0..=16384.0).contains(&height)
+            && width * height <= 24_000_000.,
+        "invalid or oversized PDF page ({width}x{height} at {dpi} DPI, limit 24 MP / 16384 per side)"
+    );
+    Ok(scale)
+}
+
 fn pixmap_to_rgb(pixmap: &Pixmap) -> RgbImage {
     let w = pixmap.width() as u32;
     let h = pixmap.height() as u32;
@@ -212,25 +228,6 @@ fn pixmap_to_rgb(pixmap: &Pixmap) -> RgbImage {
         let x = (idx as u32) % w;
         let y = (idx as u32) / w;
         img.put_pixel(x, y, Rgb([chunk[0], chunk[1], chunk[2]]));
-    }
-    img
-}
-
-fn pixmap_to_rgb_white_bg(pixmap: &Pixmap) -> RgbImage {
-    let w = pixmap.width() as u32;
-    let h = pixmap.height() as u32;
-    let raw = pixmap.data_as_u8_slice();
-    let mut img = RgbImage::new(w, h);
-    for (idx, chunk) in raw.chunks_exact(4).enumerate() {
-        let x = (idx as u32) % w;
-        let y = (idx as u32) / w;
-        // Premultiplied RGBA composited onto white
-        let a = chunk[3] as u32;
-        let inv_a = 255 - a;
-        let r = (chunk[0] as u32 + inv_a).min(255) as u8;
-        let g = (chunk[1] as u32 + inv_a).min(255) as u8;
-        let b = (chunk[2] as u32 + inv_a).min(255) as u8;
-        img.put_pixel(x, y, Rgb([r, g, b]));
     }
     img
 }
@@ -635,14 +632,19 @@ fn group_bboxes_into_lines(boxes: &[BBoxNorm]) -> Vec<BBoxNorm> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    fn testbed_dir() -> PathBuf {
-        let p = PathBuf::from("/tmp/forensic-pdf-testbed");
-        if !p.join("case_01_mrc_layered_shadow.pdf").exists() {
-            bench_synth::generate_full_testbed(&p).unwrap();
+    #[test]
+    fn reject_invalid_and_oversized_targets() {
+        assert!(checked_scale(595., 842., 200.).is_ok());
+        for w in [0., -1., 30000., f32::NAN, f32::INFINITY] {
+            assert!(checked_scale(w, 100., 200.).is_err());
         }
-        p
+        assert!(checked_scale(5000., 5000., 72.).is_err());
+    }
+
+    fn testbed_dir() -> bench_synth::TempDir {
+        let dir = bench_synth::tempdir().unwrap();
+        bench_synth::generate_full_testbed(dir.path()).unwrap();
+        dir
     }
 
     #[test]
@@ -650,14 +652,14 @@ mod tests {
         let dir = testbed_dir();
 
         // Case 01: MRC layered -> must detect MrcLayered and extract 1-bit foreground mask!
-        let u1 = PdfForensicUnpacker::from_file(&dir.join("case_01_mrc_layered_shadow.pdf")).unwrap();
+        let u1 = PdfForensicUnpacker::from_file(&dir.path().join("case_01_mrc_layered_shadow.pdf")).unwrap();
         let p1 = u1.unpack_page(0).unwrap();
         assert_eq!(p1.species, PdfSpecies::MrcLayered);
         assert_eq!(p1.mrc_foreground_masks.len(), 1);
         assert_eq!(p1.mrc_foreground_masks[0].dimensions(), (1000, 1414));
 
         // Verify extracted MRC mask ink pixels closely match clean GT (>0.95 IoU!)
-        let clean_gt = image::open(dir.join("case_01_clean_gt.png")).unwrap().to_luma8();
+        let clean_gt = image::open(dir.path().join("case_01_clean_gt.png")).unwrap().to_luma8();
         let mask = &p1.mrc_foreground_masks[0];
         let mut inter = 0u64;
         let mut uni = 0u64;
@@ -681,7 +683,7 @@ mod tests {
         let dir = testbed_dir();
 
         // Case 02: Poisoned CMap -> must detect PoisonedLogic with high poison score
-        let u2 = PdfForensicUnpacker::from_file(&dir.join("case_02_poisoned_cmap.pdf")).unwrap();
+        let u2 = PdfForensicUnpacker::from_file(&dir.path().join("case_02_poisoned_cmap.pdf")).unwrap();
         let p2 = u2.unpack_page(0).unwrap();
         assert_eq!(p2.species, PdfSpecies::PoisonedLogic);
         println!(
@@ -691,7 +693,7 @@ mod tests {
         assert!(p2.cmap_poison_score > 0.65);
 
         // Case 03: Outlined vector curves -> must detect PoisonedLogic, cluster repeated glyphs, and render 600 DPI crop
-        let u3 = PdfForensicUnpacker::from_file(&dir.join("case_03_outlined_vectors.pdf")).unwrap();
+        let u3 = PdfForensicUnpacker::from_file(&dir.path().join("case_03_outlined_vectors.pdf")).unwrap();
         let p3 = u3.unpack_page(0).unwrap();
         assert_eq!(p3.species, PdfSpecies::PoisonedLogic);
         assert!(p3.vector_glyphs.len() >= 40, "expected >=40 outlined glyphs, got {}", p3.vector_glyphs.len());

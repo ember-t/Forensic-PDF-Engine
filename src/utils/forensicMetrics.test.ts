@@ -11,11 +11,11 @@ import {
   summarizeSpanStatuses,
 } from './forensicMetrics';
 
-test('BENCHMARK_SUITE contains all 10 verified OmniDocBench v1.6 cases exceeding 96% target', () => {
+test('BENCHMARK_SUITE contains 10 synthetic regression fixtures with consistent metrics', () => {
   assert.equal(BENCHMARK_SUITE.cases.length, 10);
   assert.equal(BENCHMARK_SUITE.speciesTotalCount, 10);
   assert.equal(BENCHMARK_SUITE.speciesCorrectCount, 10);
-  assert.ok(BENCHMARK_SUITE.omnidocV16.overallScore >= 96.0);
+  assert.ok(BENCHMARK_SUITE.cases.every(c => c.spans.length > 0));
   assert.equal(
     computeOmniDocOverall(
       BENCHMARK_SUITE.omnidocV16.textEditSimilarity,
@@ -48,7 +48,7 @@ test('computeErrorReductionPct calculates exact reduction and guards zero baseli
   assert.equal(computeErrorReductionPct(0.0, 0.0), 0);
 });
 
-test('computeOmniDocOverall computes official 3-pillar composite score', () => {
+test('computeOmniDocOverall computes the local 3-pillar composite score', () => {
   assert.equal(computeOmniDocOverall(99.85, 100.0, 95.45), 98.43);
   assert.equal(computeOmniDocOverall(100.0, 100.0, 100.0), 100.0);
 });
@@ -85,7 +85,7 @@ test('formatCaseMarkdown emits explicit NEEDS_HUMAN_REVIEW marker, Booktabs tabl
   assert.match(md08, /\$\$E = m \* c\^2\$\$/);
 });
 
-test('formatCaseAuditJson emits valid doc-ir JSON with OmniDocBench v1.6 metrics', () => {
+test('formatCaseAuditJson emits valid doc-ir JSON with Synthetic metrics', () => {
   const case10 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '10')!;
   const raw = formatCaseAuditJson(case10);
   const parsed = JSON.parse(raw);

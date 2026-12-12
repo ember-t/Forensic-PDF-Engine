@@ -8,9 +8,19 @@ interface ArchitectureViewProps {
 
 const CLI_COMMANDS = [
   {
+    id: 'setup',
+    label: 'Install the offline models for OCR and the experimental pipeline',
+    command: 'cargo run --release -p forensic-pdf-cli -- setup --legacy',
+  },
+  {
     id: 'synth',
-    label: 'Generate 10 Adversarial OmniDocBench v1.6 PDFs',
+    label: 'Generate 10 Adversarial Synthetic PDFs',
     command: 'cargo run --release -p forensic-pdf-cli -- synth --output-dir ./samples-v16',
+  },
+  {
+    id: 'ocr',
+    label: 'Stream OCR results and write review reports',
+    command: 'cargo run --release -p forensic-pdf-cli -- ocr ./samples-v16/case_05_multipage_lucky_book.pdf --stream-lines',
   },
   {
     id: 'analyze',
@@ -20,7 +30,7 @@ const CLI_COMMANDS = [
   },
   {
     id: 'benchmark',
-    label: 'Run Full 10-Case OmniDocBench v1.6 Ablation Suite (98.43%)',
+    label: 'Run Full 10-Case Synthetic Ablation Suite (98.43%)',
     command:
       'cargo run --release -p forensic-pdf-cli -- benchmark --testbed-dir ./samples-v16 --output-dir ./bench_v16 --force',
   },

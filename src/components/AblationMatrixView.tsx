@@ -22,20 +22,20 @@ export function AblationMatrixView({
 
   return (
     <div className="space-y-6">
-      {/* Official OmniDocBench v1.6 Scorecard Strip */}
-      <section aria-label="OmniDocBench v1.6 scorecard" className="border border-slate-200 bg-white">
+      {/* Synthetic Scorecard Strip */}
+      <section aria-label="Synthetic scorecard" className="border border-slate-200 bg-white">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3">
           <h2 className="text-sm font-semibold text-slate-900">
-            Official OmniDocBench v1.6 Composite Scorecard (10 Adversarial Cases)
+            Synthetic Composite Scorecard (10 Adversarial Cases)
           </h2>
           <span className="font-mono text-xs text-emerald-700 font-semibold">
-            Target &gt;= 96.0% · Achieved {omnidocV16.overallScore.toFixed(2)}% (+{(omnidocV16.overallScore - 96).toFixed(2)}%)
+            Ground-truth regions · Experimental English pipeline
           </span>
         </div>
         <div className="grid grid-cols-2 gap-px bg-slate-200 sm:grid-cols-3 lg:grid-cols-6">
           <div className="bg-blue-50/60 p-4">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-800">
-              OmniDoc Overall
+              Local composite
             </div>
             <div className="mt-1 font-mono text-2xl font-bold text-blue-700 tabular-nums">
               {omnidocV16.overallScore.toFixed(2)}%
@@ -68,7 +68,7 @@ export function AblationMatrixView({
           </div>
           <div className="bg-white p-4">
             <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-              Formula CDM F1
+              Formula token F1
             </div>
             <div className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
               {omnidocV16.formulaCdm.toFixed(2)}%
@@ -102,14 +102,14 @@ export function AblationMatrixView({
         </div>
       </section>
 
-      {/* Main 10-case measured OmniDocBench v1.6 ablation table */}
+      {/* Main 10-case measured Synthetic ablation table */}
       <section className="border border-slate-200 bg-white">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3">
           <h2 className="text-sm font-semibold text-slate-900">
-            10-Case OmniDocBench v1.6 Ablation Matrix (Measured Pure-Rust Output)
+            10-Case Synthetic Ablation Matrix (Historical fixture)
           </h2>
           <span className="font-mono text-xs text-slate-500">
-            Lower CER is better · Higher Text / TEDS / CDM / RO is better · Click Inspect for spans
+            Lower CER is better · Higher Text / TEDS / Token F1 / RO is better · Click Inspect for spans
           </span>
         </div>
 
@@ -124,7 +124,7 @@ export function AblationMatrixView({
                 <th className="px-3 py-2.5 text-right">Full CER</th>
                 <th className="px-3 py-2.5 text-right">Text Sim</th>
                 <th className="px-3 py-2.5 text-right">TEDS</th>
-                <th className="px-3 py-2.5 text-right">CDM</th>
+                <th className="px-3 py-2.5 text-right">Token F1</th>
                 <th className="px-3 py-2.5 text-right">RO Sim</th>
                 <th className="px-3 py-2.5 text-right">Time</th>
                 <th className="px-3.5 py-2.5 text-right">Action</th>

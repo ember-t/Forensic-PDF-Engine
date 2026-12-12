@@ -13,6 +13,7 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 image.workspace = true
+png = "0.18"
 tracing.workspace = true
 tracing-subscriber.workspace = true
 doc-ir.workspace = true
@@ -22,3 +23,9 @@ glyph-archaeology.workspace = true
 neural-tribunal.workspace = true
 render-verifier.workspace = true
 bench-synth.workspace = true
+tempfile.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }

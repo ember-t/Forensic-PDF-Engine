@@ -59,7 +59,7 @@ impl PaddleOcrOrtEngine {
     }
 
     pub fn device_name(&self) -> &'static str {
-        "ORT 1.20 CPU EP (PP-OCRv5 CNN+SVTR-CTC)"
+        "ORT 1.31 CPU EP (PP-OCRv5 CNN+SVTR-CTC)"
     }
 
     /// Preprocess text-line crop to (1, 3, H, W) in [-1, 1], preserving aspect ratio with white paper padding.

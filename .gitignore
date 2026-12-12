@@ -5,5 +5,7 @@ models/
 .playwright-cli/
 testbed/*.pdf
 testbed/*.png
+testbed/ground_truth_manifest.json
+__pycache__/
 artifacts/
 *.log

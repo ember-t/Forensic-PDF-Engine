@@ -35,8 +35,8 @@ export function computeErrorReductionPct(
 }
 
 /**
- * Computes the official OmniDocBench v1.6 composite overall score:
- * Overall = (Text Edit Similarity + Table TEDS + Formula CDM) / 3, rounded to 2 decimals.
+ * Computes the local synthetic composite overall score:
+ * Overall = (Text Edit Similarity + Table TEDS + Formula token F1) / 3, rounded to 2 decimals.
  */
 export function computeOmniDocOverall(
   textEditSimilarity: number,
@@ -100,7 +100,7 @@ export function formatCaseMarkdown(record: BenchmarkCaseRecord): string {
     extraMetrics.push(`TEDS: \`${(record.tedsScore * 100).toFixed(2)}%\``);
   }
   if (record.formulaCdmScore !== null) {
-    extraMetrics.push(`Formula CDM: \`${record.formulaCdmScore.toFixed(2)}%\``);
+    extraMetrics.push(`Formula token F1: \`${record.formulaCdmScore.toFixed(2)}%\``);
   }
 
   const lines: string[] = [
@@ -165,6 +165,7 @@ export function formatCaseMarkdown(record: BenchmarkCaseRecord): string {
 export function formatCaseAuditJson(record: BenchmarkCaseRecord): string {
   const payload = {
     schema: 'forensic-pdf/doc-ir/v2',
+    source: 'synthetic_demo',
     case_id: record.id,
     species: record.species,
     species_correct: record.speciesCorrect,

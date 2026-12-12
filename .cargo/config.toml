@@ -1,6 +1,5 @@
 [build]
 jobs = 2
-target-dir = "/tmp/forensic-pdf-target"
 
 [profile.dev]
 debug = 0

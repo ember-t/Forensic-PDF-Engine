@@ -12,3 +12,4 @@ pdf-writer.workspace = true
 ab_glyph.workspace = true
 flate2.workspace = true
 doc-ir.workspace = true
+tempfile.workspace = true

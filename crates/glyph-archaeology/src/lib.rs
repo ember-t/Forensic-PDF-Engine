@@ -627,22 +627,19 @@ pub fn gray_to_rgb(gray: &GrayImage) -> image::RgbImage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
     use vision_phys::{compute_foreground_iou, compute_psnr};
 
-    fn testbed_dir() -> PathBuf {
-        let p = PathBuf::from("/tmp/forensic-pdf-testbed");
-        if !p.join("case_05_multipage_lucky_book.pdf").exists() {
-            bench_synth::generate_full_testbed(&p).unwrap();
-        }
-        p
+    fn testbed_dir() -> bench_synth::TempDir {
+        let dir = bench_synth::tempdir().unwrap();
+        bench_synth::generate_full_testbed(dir.path()).unwrap();
+        dir
     }
 
     #[test]
     fn phase4_lucky_imaging_improves_psnr_and_iou_on_4page_noisy_book() {
         let dir = testbed_dir();
         let unpacker = pdf_forensics::PdfForensicUnpacker::from_file(
-            &dir.join("case_05_multipage_lucky_book.pdf"),
+            &dir.path().join("case_05_multipage_lucky_book.pdf"),
         )
         .unwrap();
         assert_eq!(unpacker.page_count(), 4);
@@ -670,7 +667,7 @@ mod tests {
         );
 
         // Compare Page 0 BEFORE vs AFTER Lucky Imaging against Clean GT PNG
-        let clean_gt = image::open(dir.join("case_05_p0_clean_gt.png"))
+        let clean_gt = image::open(dir.path().join("case_05_p0_clean_gt.png"))
             .unwrap()
             .to_rgb8();
         let raw_p0_rgb = gray_to_rgb(&raw_pages_gray[0]);

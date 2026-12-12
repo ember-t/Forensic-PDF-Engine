@@ -1,6 +1,9 @@
 # `forensic-pdf` Architecture Specification
 
-## 1. Environment Probe Results (Phase 0)
+> These notes describe the original research prototype and include design proposals. For the current offline OCR pipeline, resource limits and validated results see [the runtime guide](README.md) and [engineering report](docs/production.zh-CN.md). Cargo.lock records the resolved dependencies.
+
+
+## 1. Historical environment probe (Phase 0)
 
 | Resource | Detected Value | Engineering Implication |
 |---|---|---|
@@ -26,10 +29,10 @@ forensic-pdf/
 │   ├── render-verifier/       # In-process Typst + tiny-skia reverse rendering, scan degradation simulation, FFT phase micro-alignment, bidirectional Chamfer distance / Edge IoU residual closed loop
 │   ├── bench-synth/           # Pure-Rust degraded PDF testbed generator (A/B/C/D + adversarial) with exact Ground Truth + CER/WER/TEDS/Hallucination-Recall evaluator
 │   └── cli/                   # Unified CLI entrypoint exporting audit JSON, Markdown, HTML, physical views, and residual heatmaps
-└── src/                       # Companion static audit viewer rendering real CLI artifacts
+└── src/                       # Static React viewer with synthetic fixtures
 ```
 
-## 3. Verified Crate Versions (crates.io)
+## 3. Originally proposed dependencies
 
 | Layer | Crates & Versions |
 |---|---|
@@ -39,7 +42,7 @@ forensic-pdf/
 | Reverse Rendering | `typst = "0.15"`, `typst-render = "0.15"`, `typst-assets = "0.15"`, `tiny-skia = "0.12"` |
 | IR, Alignment & Synth | `petgraph = "0.8"`, `similar = "3.2"`, `pdf-writer = "0.15"`, `ab_glyph = "0.2"`, `serde = "1.0"`, `serde_json = "1.0"`, `clap = "4.6"` |
 
-## 4. Heterogeneous Dual-Model Selection (`neural-tribunal`)
+## 4. Historical dual-model proposal (`neural-tribunal`)
 
 Given the 4.0 GiB CPU-only memory ceiling, two architecturally orthogonal open-source OCR models are selected so that BOTH fit simultaneously in < 350 MB RAM with real per-token/per-timestep probability distributions:
 

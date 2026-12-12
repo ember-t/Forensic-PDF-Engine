@@ -1,5 +1,8 @@
 # Architectural Decisions Log (`DECISIONS.md`)
 
+> These notes describe the original research prototype and include design proposals. For the current offline OCR pipeline, resource limits and validated results see [the runtime guide](README.md) and [engineering report](docs/production.zh-CN.md). Cargo.lock records the resolved dependencies.
+
+
 ## ADR-001: CPU-Only 4 GiB Memory Budget & Cargo Build Tuning
 - **Context**: Target container has 4 vCPUs, 4.0 GiB RAM (0 swap), and no GPU.
 - **Decision**: Configure `.cargo/config.toml` with `jobs = 2` and `debug = 0` for dev/test profiles to prevent `rustc`/`ld` OOM while keeping fast incremental checks. Run inference strictly on CPU with test-time compute budgeting (5–30s/page).

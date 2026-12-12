@@ -111,6 +111,10 @@ export default function App() {
       />
 
       <main className="mx-auto max-w-[1440px] px-5 py-5">
+        <p className="mb-4 border-l-2 border-amber-600 bg-amber-50 px-4 py-2 text-sm text-amber-950">
+          Synthetic demo · These sample spans and scores use annotated regions.
+          Open the CLI-generated <code>review.html</code> to inspect a real OCR job.
+        </p>
         {activeView === 'workbench' && (
           <div className="space-y-5">
             {/* Compact top KPI calibration bar */}
@@ -120,14 +124,14 @@ export default function App() {
             >
               <div className="bg-white px-4 py-3">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  OmniDocBench v1.6 Overall
+                  Synthetic Overall
                 </div>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <span className="font-mono text-xl font-semibold text-blue-700 tabular-nums">
                     {BENCHMARK_SUITE.omnidocV16.overallScore.toFixed(2)}%
                   </span>
                   <span className="font-mono text-xs text-emerald-700 tabular-nums">
-                    RO {BENCHMARK_SUITE.omnidocV16.readingOrderSimilarity.toFixed(0)}% · CDM {BENCHMARK_SUITE.omnidocV16.formulaCdm.toFixed(2)}%
+                    RO {BENCHMARK_SUITE.omnidocV16.readingOrderSimilarity.toFixed(0)}% · Token F1 {BENCHMARK_SUITE.omnidocV16.formulaCdm.toFixed(2)}%
                   </span>
                 </div>
               </div>
@@ -166,7 +170,7 @@ export default function App() {
                     {BENCHMARK_SUITE.hallucinationRecall.toFixed(4)}
                   </span>
                   <span className="text-xs text-slate-500">
-                    Species {BENCHMARK_SUITE.speciesCorrectCount}/{BENCHMARK_SUITE.speciesTotalCount} · Zero fabrication
+                    Species {BENCHMARK_SUITE.speciesCorrectCount}/{BENCHMARK_SUITE.speciesTotalCount} · 1 occlusion probe
                   </span>
                 </div>
               </div>
@@ -181,7 +185,7 @@ export default function App() {
               >
                 <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
                   <h1 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    OmniDocBench Testbed (10 Cases)
+                    Synthetic Testbed (10 Cases)
                   </h1>
                 </div>
                 <div className="divide-y divide-slate-200">

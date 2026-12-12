@@ -198,6 +198,7 @@ dependencies = [
  "pdf-writer",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -821,15 +822,20 @@ dependencies = [
  "clap",
  "doc-ir",
  "glyph-archaeology",
+ "hex",
  "image",
  "neural-tribunal",
  "pdf-forensics",
+ "png",
  "render-verifier",
  "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "tracing",
  "tracing-subscriber",
  "vision-phys",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1579,17 +1585,20 @@ dependencies = [
  "candle-core",
  "candle-nn",
  "doc-ir",
- "flate2",
+ "hex",
  "image",
  "ndarray",
  "ort",
  "pdf-forensics",
  "serde",
  "serde_json",
+ "sha2",
  "similar",
+ "tempfile",
  "tokenizers",
  "ureq",
  "vision-phys",
+ "zip",
 ]
 
 [[package]]
@@ -3235,6 +3244,7 @@ checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.4",
  "indexmap",
  "libc",

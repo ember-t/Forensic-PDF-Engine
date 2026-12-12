@@ -13,6 +13,8 @@ const FONT_PATHS: &[&str] = &[
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
 ];
 
 fn load_system_font() -> Result<Vec<u8>> {
@@ -1454,9 +1456,8 @@ mod tests {
 
     #[test]
     fn generates_all_ten_degraded_pdfs_with_valid_pdf_headers() {
-        let tmp = std::env::temp_dir().join("forensic_pdf_bench_synth_test");
-        let _ = fs::remove_dir_all(&tmp);
-        let docs = generate_full_testbed(&tmp).expect("testbed generation should succeed");
+        let tmp = tempfile::tempdir().unwrap();
+        let docs = generate_full_testbed(tmp.path()).expect("testbed generation should succeed");
         assert_eq!(docs.len(), 10);
         for d in &docs {
             let bytes = fs::read(&d.pdf_path).expect("PDF must exist");
@@ -1464,7 +1465,6 @@ mod tests {
             assert!(bytes.len() > 400, "{} unexpectedly tiny", d.case_id);
             assert!(!d.regions.is_empty() || !d.tables.is_empty());
         }
-        assert!(tmp.join("ground_truth_manifest.json").exists());
-        let _ = fs::remove_dir_all(&tmp);
+        assert!(tmp.path().join("ground_truth_manifest.json").exists());
     }
 }

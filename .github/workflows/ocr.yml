@@ -1,0 +1,18 @@
+name: Offline OCR
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked -p forensic-pdf-cli
+      - run: cargo test --workspace --locked --release
+      - run: cargo run --locked --release -p forensic-pdf-cli -- setup --tiny
+      - run: cargo run --locked --release -p forensic-pdf-cli -- doctor --tiny
+      - run: cargo test --locked --release -p forensic-pdf-cli --test stream -- --ignored

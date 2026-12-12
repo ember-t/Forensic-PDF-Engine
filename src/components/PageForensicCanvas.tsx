@@ -357,7 +357,7 @@ export function PageForensicCanvas({
                   fontSize="10"
                   fill={isDarkHeatmap ? '#94a3b8' : '#475569'}
                 >
-                  RECURSIVE XY-CUT: BANNER -&gt; COL-1 (6 SPANS) -&gt; COL-2 (6 SPANS) · RO SIM 100.00% · FORMULA CDM 100.00%
+                  RECURSIVE XY-CUT: BANNER -&gt; COL-1 (6 SPANS) -&gt; COL-2 (6 SPANS) · RO SIM 100.00% · FORMULA TOKEN F1 100.00%
                 </text>
               </g>
             )}

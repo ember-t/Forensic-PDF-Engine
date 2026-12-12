@@ -648,23 +648,20 @@ fn cluster_lines_1d(lines: &[(u32, u32, u32)]) -> Vec<(u32, u32, u32)> {
 mod tests {
     use super::*;
     use crate::views::{compute_foreground_iou, compute_psnr, synthesize_physical_views};
-    use std::path::PathBuf;
 
-    fn testbed_dir() -> PathBuf {
-        let p = PathBuf::from("/tmp/forensic-pdf-testbed");
-        if !p.join("case_04_stamp_warp_bleed_scan.pdf").exists() {
-            bench_synth::generate_full_testbed(&p).unwrap();
-        }
-        p
+    fn testbed_dir() -> bench_synth::TempDir {
+        let dir = bench_synth::tempdir().unwrap();
+        bench_synth::generate_full_testbed(dir.path()).unwrap();
+        dir
     }
 
     #[test]
     fn phase1_destamp_and_illumnorm_significantly_beat_raw_scan() {
         let dir = testbed_dir();
-        let clean_gt = image::open(dir.join("case_04_clean_gt.png")).unwrap().to_rgb8();
+        let clean_gt = image::open(dir.path().join("case_04_clean_gt.png")).unwrap().to_rgb8();
 
         let unpacker = pdf_forensics::PdfForensicUnpacker::from_file(
-            &dir.join("case_04_stamp_warp_bleed_scan.pdf"),
+            &dir.path().join("case_04_stamp_warp_bleed_scan.pdf"),
         )
         .unwrap();
         let assets = unpacker.unpack_page(0).unwrap();
@@ -694,7 +691,7 @@ mod tests {
     fn phase1_table_skeleton_detects_merged_colspan_header() {
         let dir = testbed_dir();
         let unpacker = pdf_forensics::PdfForensicUnpacker::from_file(
-            &dir.join("case_06_complex_table_math.pdf"),
+            &dir.path().join("case_06_complex_table_math.pdf"),
         )
         .unwrap();
         let assets = unpacker.unpack_page(0).unwrap();

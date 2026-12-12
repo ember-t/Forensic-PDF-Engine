@@ -10,7 +10,10 @@ serde_json.workspace = true
 image.workspace = true
 similar.workspace = true
 ureq.workspace = true
-flate2.workspace = true
+sha2.workspace = true
+hex.workspace = true
+tempfile.workspace = true
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 doc-ir.workspace = true
 vision-phys.workspace = true
 candle-core = "0.11"

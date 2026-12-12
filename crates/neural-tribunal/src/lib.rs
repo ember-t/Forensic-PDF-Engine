@@ -3,6 +3,7 @@
 //! and Neuro-Symbolic Constraints.
 pub mod consensus;
 pub mod ppocr_ort;
+pub mod ppocr_v6;
 pub mod trocr_candle;
 pub mod weights;
 
@@ -29,7 +30,7 @@ pub struct NeuralTribunal {
 }
 
 impl NeuralTribunal {
-    /// Download/cache weights if needed and load BOTH architecturally heterogeneous engines on CPU/accelerator.
+    /// Load verified, previously provisioned weights without network access.
     pub fn load_default() -> Result<Self> {
         let dir = default_cache_dir();
         Self::load_from_cache(&dir)
@@ -147,16 +148,11 @@ impl NeuralTribunal {
 mod tests {
     use super::*;
     use bench_synth::{compute_cer, compute_wer, GroundTruthDocument};
-    use std::path::PathBuf;
     use vision_phys::synthesize_physical_views;
 
-    fn load_manifest() -> (PathBuf, Vec<GroundTruthDocument>) {
-        let dir = PathBuf::from("/tmp/forensic-pdf-testbed");
-        if !dir.join("ground_truth_manifest.json").exists() {
-            bench_synth::generate_full_testbed(&dir).unwrap();
-        }
-        let raw = std::fs::read_to_string(dir.join("ground_truth_manifest.json")).unwrap();
-        let docs: Vec<GroundTruthDocument> = serde_json::from_str(&raw).unwrap();
+    fn load_manifest() -> (bench_synth::TempDir, Vec<GroundTruthDocument>) {
+        let dir = bench_synth::tempdir().unwrap();
+        let docs = bench_synth::generate_full_testbed(dir.path()).unwrap();
         (dir, docs)
     }
 
@@ -168,6 +164,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "requires forensic-pdf setup --legacy"]
     fn phase2_gate_dual_tribunal_beats_single_model_on_red_stamp_scan() {
         let (dir, docs) = load_manifest();
         let case04 = docs
@@ -183,7 +180,7 @@ mod tests {
         );
 
         let unpacker =
-            pdf_forensics::PdfForensicUnpacker::from_file(&dir.join("case_04_stamp_warp_bleed_scan.pdf"))
+            pdf_forensics::PdfForensicUnpacker::from_file(&dir.path().join("case_04_stamp_warp_bleed_scan.pdf"))
                 .unwrap();
         let assets = unpacker.unpack_page(0).unwrap();
         let raw_scan = &assets.raw_raster_images[0];

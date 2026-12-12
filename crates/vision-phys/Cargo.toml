@@ -1,0 +1,17 @@
+[package]
+name = "vision-phys"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+image.workspace = true
+nalgebra.workspace = true
+rayon.workspace = true
+rstar.workspace = true
+doc-ir.workspace = true
+
+[dev-dependencies]
+bench-synth.workspace = true
+pdf-forensics.workspace = true

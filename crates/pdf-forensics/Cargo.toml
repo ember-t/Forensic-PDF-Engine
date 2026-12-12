@@ -1,0 +1,22 @@
+[package]
+name = "pdf-forensics"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+image.workspace = true
+sha2.workspace = true
+hex.workspace = true
+doc-ir.workspace = true
+hayro = "0.10"
+hayro-syntax = "0.10"
+hayro-interpret = "0.10"
+hayro-jbig2 = "0.5"
+hayro-ccitt = "0.6"
+hayro-cmap = "0.1"
+
+[dev-dependencies]
+bench-synth.workspace = true

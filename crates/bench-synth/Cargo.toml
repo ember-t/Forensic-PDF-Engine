@@ -1,0 +1,14 @@
+[package]
+name = "bench-synth"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+image.workspace = true
+pdf-writer.workspace = true
+ab_glyph.workspace = true
+flate2.workspace = true
+doc-ir.workspace = true

@@ -1,0 +1,24 @@
+[package]
+name = "neural-tribunal"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+image.workspace = true
+similar.workspace = true
+ureq.workspace = true
+flate2.workspace = true
+doc-ir.workspace = true
+vision-phys.workspace = true
+candle-core = "0.11"
+candle-nn = "0.11"
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "ndarray", "load-dynamic", "api-20"] }
+ndarray = "0.17"
+
+[dev-dependencies]
+bench-synth.workspace = true
+pdf-forensics.workspace = true

@@ -1,0 +1,6 @@
+{
+  "name": "forensic-pdf",
+  "description": "High-fidelity pure-Rust forensic PDF reconstruction and zero-silent-hallucination recognition engine with test-time compute verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

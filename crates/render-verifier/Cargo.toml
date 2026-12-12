@@ -1,0 +1,20 @@
+[package]
+name = "render-verifier"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+image.workspace = true
+rustfft.workspace = true
+ab_glyph.workspace = true
+doc-ir.workspace = true
+vision-phys.workspace = true
+neural-tribunal.workspace = true
+tiny-skia = "0.12.0"
+
+[dev-dependencies]
+bench-synth.workspace = true
+pdf-forensics.workspace = true
+serde_json.workspace = true

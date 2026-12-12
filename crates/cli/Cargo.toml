@@ -1,0 +1,24 @@
+[package]
+name = "forensic-pdf-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "forensic-pdf"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+image.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+doc-ir.workspace = true
+pdf-forensics.workspace = true
+vision-phys.workspace = true
+glyph-archaeology.workspace = true
+neural-tribunal.workspace = true
+render-verifier.workspace = true
+bench-synth.workspace = true

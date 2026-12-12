@@ -16,9 +16,9 @@ interface PageForensicCanvasProps {
 
 const LAYER_MODES: { id: PhysicalLayerMode; label: string; description: string }[] = [
   { id: 'Raw', label: 'Raw Degraded', description: 'Original degraded scan / poisoned container substrate' },
-  { id: 'DeStamp', label: 'View_DeStamp', description: 'Chromatic red-stamp & annotation separation view' },
+  { id: 'DeStamp', label: 'View_DeStamp', description: 'Beer-Lambert 3×3 SVD + 2×2 NNLS hue-agnostic stain unmixing' },
   { id: 'IllumNorm', label: 'View_IllumNorm', description: 'Local illumination normalization & background strip' },
-  { id: 'ResidualHeatmap', label: 'Residual Heatmap', description: 'Bidirectional Chamfer stroke residual overlay' },
+  { id: 'ResidualHeatmap', label: 'Residual Heatmap', description: 'Zero-pad scale-exact bidirectional Chamfer residual overlay' },
 ];
 
 const VIEWBOX_W = 800;
@@ -52,7 +52,9 @@ export function PageForensicCanvas({
 
   const paperFill =
     layerMode === 'Raw'
-      ? activeCase.caseNumber === '01' || activeCase.caseNumber === '04'
+      ? activeCase.caseNumber === '01' ||
+        activeCase.caseNumber === '04' ||
+        activeCase.caseNumber === '10'
         ? '#f4ecd8'
         : '#f8f6f0'
       : layerMode === 'DeStamp'
@@ -311,8 +313,177 @@ export function PageForensicCanvas({
                   $881,400
                 </text>
                 <text x={0.66 * VIEWBOX_W} y={0.45 * VIEWBOX_H} fontFamily="IBM Plex Mono, monospace" fontSize="12" fill={inkColor} opacity="0.72">
-                  TEDS 0.9968
+                  TEDS 100.0%
                 </text>
+              </g>
+            )}
+
+            {/* Case 08: Two-Column Academic Paper Recursive XY-Cut Gutter */}
+            {activeCase.caseNumber === '08' && (
+              <g aria-hidden="true">
+                {/* Horizontal XY-Cut split below full-width title */}
+                <line
+                  x1={0.05 * VIEWBOX_W}
+                  y1={0.155 * VIEWBOX_H}
+                  x2={0.95 * VIEWBOX_W}
+                  y2={0.155 * VIEWBOX_H}
+                  stroke={isDarkHeatmap ? '#38bdf8' : '#2563eb'}
+                  strokeWidth="1"
+                  strokeDasharray="6 4"
+                  opacity="0.55"
+                />
+                {/* Vertical XY-Cut column gutter separating left & right columns */}
+                <rect
+                  x={0.475 * VIEWBOX_W}
+                  y={0.165 * VIEWBOX_H}
+                  width={0.05 * VIEWBOX_W}
+                  height={0.66 * VIEWBOX_H}
+                  fill={isDarkHeatmap ? 'rgba(56,189,248,0.08)' : 'rgba(37,99,235,0.05)'}
+                />
+                <line
+                  x1={0.5 * VIEWBOX_W}
+                  y1={0.165 * VIEWBOX_H}
+                  x2={0.5 * VIEWBOX_W}
+                  y2={0.825 * VIEWBOX_H}
+                  stroke={isDarkHeatmap ? '#38bdf8' : '#2563eb'}
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                  opacity="0.65"
+                />
+                <text
+                  x={0.06 * VIEWBOX_W}
+                  y={0.89 * VIEWBOX_H}
+                  fontFamily="IBM Plex Mono, monospace"
+                  fontSize="10"
+                  fill={isDarkHeatmap ? '#94a3b8' : '#475569'}
+                >
+                  RECURSIVE XY-CUT: BANNER -&gt; COL-1 (6 SPANS) -&gt; COL-2 (6 SPANS) · RO SIM 100.00% · FORMULA CDM 100.00%
+                </text>
+              </g>
+            )}
+
+            {/* Case 09: Academic Booktabs Three-Line Table (ZERO vertical rules) */}
+            {activeCase.caseNumber === '09' && (
+              <g aria-hidden="true">
+                {/* Heavy toprule */}
+                <line
+                  x1={0.08 * VIEWBOX_W}
+                  y1={0.205 * VIEWBOX_H}
+                  x2={0.92 * VIEWBOX_W}
+                  y2={0.205 * VIEWBOX_H}
+                  stroke={isDarkHeatmap ? '#38bdf8' : '#0f172a'}
+                  strokeWidth="2.8"
+                />
+                {/* Medium midrule below header */}
+                <line
+                  x1={0.08 * VIEWBOX_W}
+                  y1={0.332 * VIEWBOX_H}
+                  x2={0.92 * VIEWBOX_W}
+                  y2={0.332 * VIEWBOX_H}
+                  stroke={isDarkHeatmap ? '#38bdf8' : '#334155'}
+                  strokeWidth="1.5"
+                />
+                {/* Heavy bottomrule */}
+                <line
+                  x1={0.08 * VIEWBOX_W}
+                  y1={0.745 * VIEWBOX_H}
+                  x2={0.92 * VIEWBOX_W}
+                  y2={0.745 * VIEWBOX_H}
+                  stroke={isDarkHeatmap ? '#38bdf8' : '#0f172a'}
+                  strokeWidth="2.8"
+                />
+                {/* Subtle dashed R*-Tree whitespace rivers (zero ink vertical rules) */}
+                {[0.35, 0.64].map((rx) => (
+                  <line
+                    key={rx}
+                    x1={rx * VIEWBOX_W}
+                    y1={0.335 * VIEWBOX_H}
+                    x2={rx * VIEWBOX_W}
+                    y2={0.74 * VIEWBOX_H}
+                    stroke={isDarkHeatmap ? '#34d399' : '#0284c7'}
+                    strokeWidth="1"
+                    strokeDasharray="3 4"
+                    opacity="0.45"
+                  />
+                ))}
+                <text
+                  x={0.08 * VIEWBOX_W}
+                  y={0.84 * VIEWBOX_H}
+                  fontFamily="IBM Plex Mono, monospace"
+                  fontSize="10"
+                  fill={isDarkHeatmap ? '#94a3b8' : '#475569'}
+                >
+                  BOOKTABS 3-LINE (0 VERTICAL RULES) · R*-TREE RIVERS + INK BRIDGE COLSPAN=2 · TEDS 100.00%
+                </text>
+              </g>
+            )}
+
+            {/* Case 10: Dual Unseen Violet + Teal Watermarks & -6.2° Skew */}
+            {activeCase.caseNumber === '10' && (
+              <g aria-hidden="true">
+                {layerMode === 'Raw' && (
+                  <>
+                    <rect x="0" y="0" width={VIEWBOX_W} height={VIEWBOX_H} fill="url(#spineShadowGrad)" />
+                    {/* Diagonal Violet Security Watermark Bands */}
+                    <g transform="translate(360, 260) rotate(-24)" opacity="0.34">
+                      <rect x="-320" y="-76" width="640" height="32" fill="#7c3aed" />
+                      <rect x="-320" y="48" width="640" height="28" fill="#7c3aed" />
+                      <text
+                        x="0"
+                        y="-55"
+                        textAnchor="middle"
+                        fontFamily="IBM Plex Sans, sans-serif"
+                        fontSize="16"
+                        fontWeight="700"
+                        fill="#ffffff"
+                        letterSpacing="4"
+                      >
+                        CONFIDENTIAL ARCHIVAL COPY · VIOLET BAND
+                      </text>
+                    </g>
+                    {/* Teal Circular Security Seal intersecting balance */}
+                    <g transform="translate(520, 310) rotate(9)" opacity="0.62">
+                      <circle cx="0" cy="0" r="92" fill="none" stroke="#0d9488" strokeWidth="5.5" />
+                      <circle cx="0" cy="0" r="80" fill="none" stroke="#0d9488" strokeWidth="1.8" />
+                      <text
+                        x="0"
+                        y="-36"
+                        textAnchor="middle"
+                        fontFamily="IBM Plex Sans, sans-serif"
+                        fontSize="12"
+                        fontWeight="700"
+                        fill="#0f766e"
+                      >
+                        TEAL SECURITY SEAL
+                      </text>
+                      <text
+                        x="0"
+                        y="6"
+                        textAnchor="middle"
+                        fontFamily="IBM Plex Mono, monospace"
+                        fontSize="16"
+                        fontWeight="700"
+                        fill="#0f766e"
+                      >
+                        VERIFIED · -6.2°
+                      </text>
+                    </g>
+                  </>
+                )}
+                {layerMode === 'DeStamp' && (
+                  <g opacity="0.16">
+                    <circle cx="520" cy="310" r="92" fill="none" stroke="#94a3b8" strokeWidth="1.5" strokeDasharray="4 4" />
+                    <text
+                      x="80"
+                      y="490"
+                      fontFamily="IBM Plex Mono, monospace"
+                      fontSize="10"
+                      fill="#0f766e"
+                    >
+                      BEER-LAMBERT 3×3 SVD + 2×2 NNLS UNMIXED (STAIN 0.702 -&gt; 0.000) · DEWARPED -6.10° / +11.0px
+                    </text>
+                  </g>
+                )}
               </g>
             )}
 
@@ -336,7 +507,9 @@ export function PageForensicCanvas({
               const skewTransform =
                 activeCase.caseNumber === '04' && layerMode === 'Raw'
                   ? `rotate(-1.38 ${x} ${y})`
-                  : undefined;
+                  : activeCase.caseNumber === '10' && layerMode === 'Raw'
+                    ? `rotate(-5.2 ${VIEWBOX_W / 2} ${VIEWBOX_H / 2})`
+                    : undefined;
 
               return (
                 <g

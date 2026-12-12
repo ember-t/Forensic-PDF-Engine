@@ -120,10 +120,23 @@ export default function App() {
             >
               <div className="bg-white px-4 py-3">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Mean Full CER (7 Cases)
+                  OmniDocBench v1.6 Overall
                 </div>
                 <div className="mt-0.5 flex items-baseline gap-2">
                   <span className="font-mono text-xl font-semibold text-blue-700 tabular-nums">
+                    {BENCHMARK_SUITE.omnidocV16.overallScore.toFixed(2)}%
+                  </span>
+                  <span className="font-mono text-xs text-emerald-700 tabular-nums">
+                    RO {BENCHMARK_SUITE.omnidocV16.readingOrderSimilarity.toFixed(0)}% · CDM {BENCHMARK_SUITE.omnidocV16.formulaCdm.toFixed(2)}%
+                  </span>
+                </div>
+              </div>
+              <div className="bg-white px-4 py-3">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
+                  Mean Full CER (10 Cases)
+                </div>
+                <div className="mt-0.5 flex items-baseline gap-2">
+                  <span className="font-mono text-xl font-semibold text-slate-900 tabular-nums">
                     {BENCHMARK_SUITE.meanFullEngineCer.toFixed(4)}
                   </span>
                   <span className="font-mono text-xs text-slate-500 tabular-nums">
@@ -133,14 +146,14 @@ export default function App() {
               </div>
               <div className="bg-white px-4 py-3">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Species Routing
+                  Table TEDS / TEDS-S
                 </div>
                 <div className="mt-0.5 flex items-baseline gap-2">
-                  <span className="font-mono text-xl font-semibold text-slate-900 tabular-nums">
-                    {BENCHMARK_SUITE.speciesCorrectCount}/{BENCHMARK_SUITE.speciesTotalCount}
+                  <span className="font-mono text-xl font-semibold text-emerald-700 tabular-nums">
+                    {BENCHMARK_SUITE.omnidocV16.tableTeds.toFixed(2)}%
                   </span>
                   <span className="text-xs text-slate-500">
-                    100.0% exact unpacker dispatch
+                    Ruled (06) + Booktabs (09)
                   </span>
                 </div>
               </div>
@@ -153,20 +166,7 @@ export default function App() {
                     {BENCHMARK_SUITE.hallucinationRecall.toFixed(4)}
                   </span>
                   <span className="text-xs text-slate-500">
-                    Zero silent fabrication (Case 07)
-                  </span>
-                </div>
-              </div>
-              <div className="bg-white px-4 py-3">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
-                  Table Topology (TEDS)
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-2">
-                  <span className="font-mono text-xl font-semibold text-slate-900 tabular-nums">
-                    {BENCHMARK_SUITE.tableTedsScore.toFixed(4)}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    Case 06 4×3 · colspan=2
+                    Species {BENCHMARK_SUITE.speciesCorrectCount}/{BENCHMARK_SUITE.speciesTotalCount} · Zero fabrication
                   </span>
                 </div>
               </div>
@@ -174,14 +174,14 @@ export default function App() {
 
             {/* Asymmetric 3-column forensic workbench */}
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-              {/* Left Rail: 7 Adversarial PDF Cases */}
+              {/* Left Rail: 10 Adversarial PDF Cases */}
               <aside
                 aria-label="Adversarial PDF cases"
                 className="border border-slate-200 bg-white lg:col-span-3"
               >
                 <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2.5">
                   <h1 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    Adversarial Testbed (7 Cases)
+                    OmniDocBench Testbed (10 Cases)
                   </h1>
                 </div>
                 <div className="divide-y divide-slate-200">

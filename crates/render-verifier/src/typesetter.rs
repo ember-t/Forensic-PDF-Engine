@@ -198,7 +198,9 @@ impl VectorReverseRenderer {
                 gray.put_pixel(x, y, Luma([data[idx]]));
             }
         }
-        Ok(crop_tight_ink(&gray, 240, 2))
+        // Crop to exact ink bounds matching simulate_scan_degradation (< 185) with 0 white pad
+        // so render_to_match_canvas scales 1:1 with orig_ink_bbox without systematic width shrinkage.
+        Ok(crop_tight_ink(&gray, 185, 0))
     }
 
     /// Render a ruled table cell or multi-cell grid using `tiny-skia` vector strokes + `ab_glyph` text.

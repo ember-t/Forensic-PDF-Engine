@@ -35,6 +35,19 @@ export function computeErrorReductionPct(
 }
 
 /**
+ * Computes the official OmniDocBench v1.6 composite overall score:
+ * Overall = (Text Edit Similarity + Table TEDS + Formula CDM) / 3, rounded to 2 decimals.
+ */
+export function computeOmniDocOverall(
+  textEditSimilarity: number,
+  tableTeds: number,
+  formulaCdm: number
+): number {
+  const avg = (textEditSimilarity + tableTeds + formulaCdm) / 3;
+  return Math.round(avg * 100) / 100;
+}
+
+/**
  * Classifies inverse-render residual & obliteration scores into clinical severity bands.
  */
 export function classifyResidualSeverity(
@@ -79,10 +92,21 @@ export function summarizeSpanStatuses(spans: readonly ForensicSpanRecord[]): {
  * Formats a forensic case into clean, auditable Markdown mirroring crates/doc-ir export.
  */
 export function formatCaseMarkdown(record: BenchmarkCaseRecord): string {
+  const extraMetrics: string[] = [
+    `Text Sim: \`${record.textEditSimilarity.toFixed(2)}%\``,
+    `RO Sim: \`${record.readingOrderSimilarity.toFixed(2)}%\``,
+  ];
+  if (record.tedsScore !== null) {
+    extraMetrics.push(`TEDS: \`${(record.tedsScore * 100).toFixed(2)}%\``);
+  }
+  if (record.formulaCdmScore !== null) {
+    extraMetrics.push(`Formula CDM: \`${record.formulaCdmScore.toFixed(2)}%\``);
+  }
+
   const lines: string[] = [
     `# ${record.title}`,
     '',
-    `> Species: \`${record.species}\` | Pages: \`${record.pageCount}\` | Full CER: \`${record.fullEngineCer.toFixed(4)}\` | WER: \`${record.fullEngineWer.toFixed(4)}\``,
+    `> Species: \`${record.species}\` | Pages: \`${record.pageCount}\` | Full CER: \`${record.fullEngineCer.toFixed(4)}\` | ${extraMetrics.join(' | ')}`,
     '',
   ];
 
@@ -140,7 +164,7 @@ export function formatCaseMarkdown(record: BenchmarkCaseRecord): string {
  */
 export function formatCaseAuditJson(record: BenchmarkCaseRecord): string {
   const payload = {
-    schema: 'forensic-pdf/doc-ir/v1',
+    schema: 'forensic-pdf/doc-ir/v2',
     case_id: record.id,
     species: record.species,
     species_correct: record.speciesCorrect,
@@ -151,7 +175,11 @@ export function formatCaseAuditJson(record: BenchmarkCaseRecord): string {
       tribunal_cer: record.tribunalCer,
       full_engine_cer: record.fullEngineCer,
       full_engine_wer: record.fullEngineWer,
+      text_edit_similarity: record.textEditSimilarity,
       teds_score: record.tedsScore,
+      teds_structure_score: record.tedsStructureScore,
+      formula_cdm: record.formulaCdmScore,
+      reading_order_similarity: record.readingOrderSimilarity,
       hallucination_recall: record.hallucinationRecall,
       runtime_seconds: record.runtimeSeconds,
     },

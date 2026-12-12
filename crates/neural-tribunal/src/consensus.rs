@@ -484,8 +484,8 @@ pub fn adjudicate_region(
         let pred_b_hi = model_b.recognize_crop(&hi_destamp)?;
         let hi_entropy = compute_consensus_entropy(&pred_a_hi, &pred_b_hi);
 
-        let conf_a_hi = pred_a_hi.mean_prob * (1.0 - 0.5 * pred_a_hi.mean_entropy) * 1.08;
-        let conf_b_hi = pred_b_hi.mean_prob * (1.0 - 0.5 * pred_b_hi.mean_entropy) * 1.08;
+        let conf_a_hi = (pred_a_hi.mean_prob * (1.0 - 0.5 * pred_a_hi.mean_entropy)).clamp(0.0, 0.98);
+        let conf_b_hi = (pred_b_hi.mean_prob * (1.0 - 0.5 * pred_b_hi.mean_entropy)).clamp(0.0, 0.98);
         raw_hyps.push((pred_a_hi.text.clone(), conf_a_hi));
         raw_hyps.push((pred_b_hi.text.clone(), conf_b_hi));
 

@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="FORENSIC·PDF — Pure-Rust Test-Time Compute Engine for Hostile Document Reconstruction">
+  <defs>
+    <linearGradient id="bgPlate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090F1D" />
+      <stop offset="55%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#111C33" />
+    </linearGradient>
+    <linearGradient id="accentBeam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="50%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="0.85" />
+    </pattern>
+  </defs>
+
+  <!-- Deep Slate Optical Bench Plate (high contrast in both Light & Dark GitHub themes) -->
+  <rect x="0" y="0" width="1200" height="320" rx="14" fill="url(#bgPlate)" />
+  <rect x="0" y="0" width="1200" height="320" rx="14" fill="url(#grid)" opacity="0.55" />
+  <rect x="0.75" y="0.75" width="1198.5" height="318.5" rx="13.5" fill="none" stroke="#24344D" stroke-width="1.5" />
+
+  <!-- Top spectral calibration rule -->
+  <rect x="44" y="28" width="1112" height="2" fill="url(#accentBeam)" opacity="0.85" />
+
+  <!-- Corner registration ticks -->
+  <g stroke="#38BDF8" stroke-width="1.4" opacity="0.65">
+    <path d="M 44 48 L 44 64 M 44 48 L 60 48" fill="none" />
+    <path d="M 1156 48 L 1156 64 M 1156 48 L 1140 48" fill="none" />
+    <path d="M 44 276 L 44 260 M 44 276 L 60 276" fill="none" />
+    <path d="M 1156 276 L 1156 260 M 1156 276 L 1140 276" fill="none" />
+  </g>
+
+  <!-- Left Optical Reticle & Document Emblem -->
+  <g transform="translate(88, 92)">
+    <rect x="0" y="0" width="116" height="138" rx="8" fill="#0B1324" stroke="#334155" stroke-width="1.8" />
+    <!-- Document text lines -->
+    <rect x="18" y="22" width="62" height="6" rx="2" fill="#E2E8F0" />
+    <rect x="18" y="38" width="80" height="4.5" rx="2" fill="#64748B" />
+    <rect x="18" y="51" width="74" height="4.5" rx="2" fill="#64748B" />
+    <rect x="18" y="64" width="54" height="4.5" rx="2" fill="#64748B" />
+    <!-- Spectral unmixed bounding box -->
+    <rect x="14" y="82" width="88" height="36" rx="4" fill="#1D4ED8" fill-opacity="0.16" stroke="#38BDF8" stroke-width="1.4" stroke-dasharray="4 3" />
+    <line x1="24" y1="95" x2="72" y2="95" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" />
+    <line x1="24" y1="106" x2="58" y2="106" stroke="#10B981" stroke-width="3" stroke-linecap="round" />
+    <!-- Precision optical inspection reticle -->
+    <circle cx="96" cy="112" r="24" fill="#090F1D" stroke="#38BDF8" stroke-width="2" />
+    <circle cx="96" cy="112" r="15" fill="none" stroke="#10B981" stroke-width="1.3" stroke-dasharray="3 2" />
+    <line x1="96" y1="82" x2="96" y2="142" stroke="#38BDF8" stroke-width="1" opacity="0.65" />
+    <line x1="66" y1="112" x2="126" y2="112" stroke="#38BDF8" stroke-width="1" opacity="0.65" />
+    <circle cx="96" cy="112" r="3" fill="#10B981" />
+  </g>
+
+  <!-- Main Beautified Logotype -->
+  <g transform="translate(248, 128)">
+    <text x="0" y="0" font-family="'IBM Plex Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" letter-spacing="3.5" fill="#38BDF8">
+      100% PURE RUST · TEST-TIME COMPUTE · ZERO SILENT HALLUCINATION
+    </text>
+
+    <text x="0" y="56" font-family="'Inter', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="56" font-weight="800" letter-spacing="4" fill="#F8FAFC">
+      FORENSIC<tspan fill="#38BDF8">·</tspan><tspan fill="#E2E8F0">PDF</tspan>
+    </text>
+
+    <text x="2" y="92" font-family="'Inter', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="400" fill="#CBD5E1">
+      High-Fidelity Forensic Document Reconstruction &amp; Auditable AST Engine
+    </text>
+    <text x="2" y="119" font-family="'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif" font-size="15" font-weight="400" fill="#94A3B8">
+      纯 Rust 推理期深算高保真 PDF 法医重建与零静默幻觉识别引擎
+    </text>
+  </g>
+
+  <!-- Right Calibrated Metric Callout Card -->
+  <g transform="translate(946, 86)">
+    <rect x="0" y="0" width="206" height="150" rx="8" fill="#0B1324" stroke="#24344D" stroke-width="1.4" />
+    <text x="18" y="26" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11" font-weight="600" letter-spacing="1.2" fill="#94A3B8">
+      OMNIDOCBENCH V1.6
+    </text>
+    <text x="18" y="68" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="40" font-weight="700" fill="#10B981">
+      98.43%
+    </text>
+    <line x1="18" y1="84" x2="188" y2="84" stroke="#1E293B" stroke-width="1" />
+    <text x="18" y="106" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#CBD5E1">
+      TEDS / RO   <tspan fill="#38BDF8" font-weight="600">100.0%</tspan>
+    </text>
+    <text x="18" y="124" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#CBD5E1">
+      MEAN CER    <tspan fill="#38BDF8" font-weight="600">0.0095</tspan>
+    </text>
+    <text x="18" y="140" font-family="'IBM Plex Mono', ui-monospace, monospace" font-size="11.5" fill="#CBD5E1">
+      ABSTENTION  <tspan fill="#10B981" font-weight="600">1.0000</tspan>
+    </text>
+  </g>
+</svg>

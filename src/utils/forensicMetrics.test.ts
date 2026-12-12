@@ -4,11 +4,27 @@ import { BENCHMARK_SUITE } from '../data/benchmarkReport';
 import {
   classifyResidualSeverity,
   computeErrorReductionPct,
+  computeOmniDocOverall,
   filterSpansByStatus,
   formatCaseAuditJson,
   formatCaseMarkdown,
   summarizeSpanStatuses,
 } from './forensicMetrics';
+
+test('BENCHMARK_SUITE contains all 10 verified OmniDocBench v1.6 cases exceeding 96% target', () => {
+  assert.equal(BENCHMARK_SUITE.cases.length, 10);
+  assert.equal(BENCHMARK_SUITE.speciesTotalCount, 10);
+  assert.equal(BENCHMARK_SUITE.speciesCorrectCount, 10);
+  assert.ok(BENCHMARK_SUITE.omnidocV16.overallScore >= 96.0);
+  assert.equal(
+    computeOmniDocOverall(
+      BENCHMARK_SUITE.omnidocV16.textEditSimilarity,
+      BENCHMARK_SUITE.omnidocV16.tableTeds,
+      BENCHMARK_SUITE.omnidocV16.formulaCdm
+    ),
+    BENCHMARK_SUITE.omnidocV16.overallScore
+  );
+});
 
 test('filterSpansByStatus preserves order and isolates NeedsHumanReview spans', () => {
   const case07 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '07');
@@ -27,9 +43,14 @@ test('filterSpansByStatus preserves order and isolates NeedsHumanReview spans', 
 });
 
 test('computeErrorReductionPct calculates exact reduction and guards zero baseline', () => {
-  assert.equal(computeErrorReductionPct(0.4499, 0.0135), 97.0);
-  assert.equal(computeErrorReductionPct(0.1774, 0.0135), 92.4);
+  assert.equal(computeErrorReductionPct(0.3982, 0.0095), 97.6);
+  assert.equal(computeErrorReductionPct(0.1662, 0.0095), 94.3);
   assert.equal(computeErrorReductionPct(0.0, 0.0), 0);
+});
+
+test('computeOmniDocOverall computes official 3-pillar composite score', () => {
+  assert.equal(computeOmniDocOverall(99.85, 100.0, 95.45), 98.43);
+  assert.equal(computeOmniDocOverall(100.0, 100.0, 100.0), 100.0);
 });
 
 test('classifyResidualSeverity flags high obliteration or residual as critical', () => {
@@ -40,34 +61,38 @@ test('classifyResidualSeverity flags high obliteration or residual as critical',
 });
 
 test('summarizeSpanStatuses counts all status buckets accurately', () => {
-  const case04 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '04')!;
-  const summary = summarizeSpanStatuses(case04.spans);
-  assert.deepEqual(summary, {
-    total: 4,
-    verified: 1,
-    corrected: 3,
-    needsReview: 0,
-  });
+  const case08 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '08')!;
+  const summary = summarizeSpanStatuses(case08.spans);
+  assert.equal(summary.total, 13);
+  assert.equal(summary.verified, 12);
+  assert.equal(summary.corrected, 1);
+  assert.equal(summary.needsReview, 0);
 });
 
-test('formatCaseMarkdown emits explicit NEEDS_HUMAN_REVIEW marker and LaTeX blocks', () => {
+test('formatCaseMarkdown emits explicit NEEDS_HUMAN_REVIEW marker, Booktabs table, and LaTeX blocks', () => {
   const case07 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '07')!;
   const md07 = formatCaseMarkdown(case07);
   assert.match(md07, /NEEDS_HUMAN_REVIEW span="c07_p0_obliterated"/);
   assert.match(md07, /REF CODE: 5519-8820/);
 
-  const case06 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '06')!;
-  const md06 = formatCaseMarkdown(case06);
-  assert.match(md06, /\| METRIC \| QUARTERLY AUDIT SUMMARY \(COLSPAN=2\) \|/);
-  assert.match(md06, /\$\$E = mc\^2/);
+  const case09 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '09')!;
+  const md09 = formatCaseMarkdown(case09);
+  assert.match(md09, /\| MODEL \| OMNIDOC METRICS \|/);
+  assert.match(md09, /\| FORENSIC \| 98\.65 \| 99\.40 \|/);
+
+  const case08 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '08')!;
+  const md08 = formatCaseMarkdown(case08);
+  assert.match(md08, /\$\$E = m \* c\^2\$\$/);
 });
 
-test('formatCaseAuditJson emits valid doc-ir JSON with normalized coordinates', () => {
-  const case01 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '01')!;
-  const raw = formatCaseAuditJson(case01);
+test('formatCaseAuditJson emits valid doc-ir JSON with OmniDocBench v1.6 metrics', () => {
+  const case10 = BENCHMARK_SUITE.cases.find((c) => c.caseNumber === '10')!;
+  const raw = formatCaseAuditJson(case10);
   const parsed = JSON.parse(raw);
-  assert.equal(parsed.schema, 'forensic-pdf/doc-ir/v1');
-  assert.equal(parsed.species, 'MrcLayered');
-  assert.equal(parsed.spans.length, 5);
+  assert.equal(parsed.schema, 'forensic-pdf/doc-ir/v2');
+  assert.equal(parsed.species, 'SevereRasterScan');
+  assert.equal(parsed.spans.length, 4);
   assert.equal(parsed.metrics.full_engine_cer, 0);
+  assert.equal(parsed.metrics.text_edit_similarity, 100);
+  assert.equal(parsed.metrics.reading_order_similarity, 100);
 });

@@ -9,20 +9,20 @@ interface ArchitectureViewProps {
 const CLI_COMMANDS = [
   {
     id: 'synth',
-    label: 'Generate 7 Adversarial Degraded PDFs',
-    command: 'cargo run --release -p forensic-pdf -- synth --out-dir ./samples',
+    label: 'Generate 10 Adversarial OmniDocBench v1.6 PDFs',
+    command: 'cargo run --release -p forensic-pdf-cli -- synth --output-dir ./samples-v16',
   },
   {
     id: 'analyze',
-    label: 'Analyze Single Hard PDF with Audit JSON + Markdown',
+    label: 'Analyze Unseen Violet/Teal Watermark + -6.2° Skew PDF',
     command:
-      'cargo run --release -p forensic-pdf -- analyze --input ./samples/case_04_stamp_warp_bleed_scan.pdf --out-dir ./audit_out',
+      'cargo run --release -p forensic-pdf-cli -- analyze ./samples-v16/case_10_violet_watermark_skew.pdf --output-dir ./audit_out',
   },
   {
     id: 'benchmark',
-    label: 'Run Full 7-Case Ablation Benchmark Suite',
+    label: 'Run Full 10-Case OmniDocBench v1.6 Ablation Suite (98.43%)',
     command:
-      'cargo run --release -p forensic-pdf -- benchmark --samples-dir ./samples --out-dir ./bench_out',
+      'cargo run --release -p forensic-pdf-cli -- benchmark --testbed-dir ./samples-v16 --output-dir ./bench_v16 --force',
   },
 ];
 

@@ -82,7 +82,14 @@ export interface BenchmarkCaseRecord {
   tribunalCer: number;
   fullEngineCer: number;
   fullEngineWer: number;
+  textEditSimilarity: number;
   tedsScore: number | null;
+  tedsStructureScore: number | null;
+  formulaCdmScore: number | null;
+  readingOrderSimilarity: number;
+  recoveredSkewDeg?: number;
+  recoveredCurlPx?: number;
+  chromaticStainEnergy?: number;
   hallucinationRecall: number | null;
   degradationSummary: string;
   pipelinePathSummary: string;
@@ -107,6 +114,16 @@ export interface CrateArchitectureItem {
   verifiedGate: string;
 }
 
+export interface OmniDocV16Summary {
+  overallScore: number;
+  textEditSimilarity: number;
+  tableTeds: number;
+  tableTedsStructure: number;
+  formulaCdm: number;
+  readingOrderSimilarity: number;
+  totalRuntimeSeconds: number;
+}
+
 export interface BenchmarkSuiteData {
   engineVersion: string;
   runtimeSpec: string;
@@ -123,6 +140,7 @@ export interface BenchmarkSuiteData {
   meanFullEngineWer: number;
   tableTedsScore: number;
   hallucinationRecall: number;
+  omnidocV16: OmniDocV16Summary;
   cases: BenchmarkCaseRecord[];
   adversarialProbes: AdversarialResidualProbe[];
   crates: CrateArchitectureItem[];

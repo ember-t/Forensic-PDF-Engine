@@ -4,7 +4,7 @@
 
 ## 适用范围
 
-建议把 `ocr` 用在本地档案初筛、横排印刷文字检索和有原件可复核的录入流程。低配机器先用 Tiny 单进程工作池，输入可能卡死时打开 `--isolate`。同机连续批量处理可开两个独立工作进程。需要保留更多中文字符或减少人工复核时，优先试 Small。遇到竖排、手写混排、表格单元格关联、数学公式，仍需单独验证。输出的 Markdown 保留逐行字面文本，尚不重建表格结构和 LaTeX。
+建议把 `ocr` 用在本地档案解析、横排学术论文/报表结构化 Markdown 转换和有原件可复核的批量流程。低配机器可先用 Tiny 工作池，输入可能卡死时打开 `--isolate`。需要更高中文覆盖率或扫描件公式/小字精度时，优先启用 Small 并配合 `setup --formula` 安装纯 Rust 进程内 ONNX 公式识别模型（Pix2Text-MFR-1.5）。当前版本已支持原生 PDF 文本层与 2D 矢量公式重建、扫描件物理去偏/去印章/匀光、自适应降 DPI 防止超大图失败、有框/三线表/无框对齐表 HTML `<table>` 重建、N 栏递归 XY-Cut 读序、以及页眉页脚与旋转边栏戳自动剥离；`document.md` 输出干净语义 Markdown，复核元数据与裁切证据保留在 `audit.json`、`document.txt` 和 `review.html`。竖排、手写混排及极端模糊扫描仍需人工复核。
 
 ### 为什么改变原来的路径
 
@@ -32,7 +32,7 @@
 
 如果交付物要求结构化 Markdown，PaddleOCR-VL-1.8 是值得在目标设备上单独复测的参照。当前 CPU 路径选用 [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) 的轻量检测与识别模型，方便按行返回，可用线程、像素、候选个数约束计算。Tiny 的[检测](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx)和[识别](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx)合计 6.24 MB，Small 的[检测](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_det_onnx)和[识别](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx)合计 31.04 MB。两者的词典分别含 6,904 和 18,708 个字符，另加空格和 CTC 空白。磁盘体积不等于运行内存。不同版本模型、词典和运行库的校验值见[资源清单](../crates/neural-tribunal/src/weights.rs)。
 
-[olmOCR-bench 数据说明](https://huggingface.co/datasets/allenai/olmOCR-bench/blob/main/README.md)列出 1,403 份 PDF、7,010 个检查项，其中 3,385 项涉及数学，1,020 项涉及表格。还包括阅读顺序、文字出现与应省略的文字。当前 `ocr` 不主动删除页眉页脚，缺少表格相邻关系和公式结构生成。**95% 仍是待验证目标**，需在冻结版本上按[官方评测代码](https://github.com/allenai/olmocr/blob/main/olmocr/bench/benchmark.py)跑完整输出。不能用 `1 − CER` 折算。
+[olmOCR-bench 数据说明](https://huggingface.co/datasets/allenai/olmOCR-bench/blob/main/README.md)列出 1,403 份 PDF、8,413 个上游检查项（含 ArXiv 数学、旧扫描数学、表格关系、旧扫描、页眉页脚、多栏、小字）。此前 Tiny 基线版本因 `document.md` 4 空格缩进（全部变成代码块）、内联 `[REVIEW]` 污染、缺少原生 PDF 2D 数学与视觉公式解码、缺少 HTML 表格结构、未剥离页眉页脚以及 150 DPI 超像素上限报错，综合分仅 26.9%（30 份失败）。当前优化版已针对上述 7 项根因完成纯 Rust 改造，但**尚未在本机重跑完整 1,403 份 PDF 的官方评分**；新分数需先执行 `forensic-pdf setup --tiny --formula`（或 `forensic-pdf setup --formula` 配合 Small）并在冻结版本上用[官方评测代码](https://github.com/allenai/olmocr/blob/main/olmocr/bench/benchmark.py)实测确认。不能用 `1 − CER` 折算。
 
 ## 本机文字评测
 
@@ -88,7 +88,8 @@
 
 ```powershell
 $ocr = ".\target\release\forensic-pdf.exe"
-& $ocr setup --tiny
+# Tiny + 纯 Rust 进程内 Pix2Text-MFR-1.5 公式模型（Small 去掉 --tiny 即可）
+& $ocr setup --tiny --formula
 & $ocr doctor --tiny
 & $ocr ocr .\inbox --tiny --isolate --jobs 1 --threads 1 --cpu-percent 8 --commit-limit-mib 512 --stream-lines -o .\run-01
 
@@ -124,10 +125,11 @@ $ocr = ".\target\release\forensic-pdf.exe"
 | `--isolate` | 默认关闭。开启后每个工作单元复用一个独立进程，单次提交一个任务。异常退出、传输失败或超时后丢弃该进程，下一任务重建。不会自动重放已输出的任务 |
 | `--page-timeout` | 默认 90 秒。进程内只在渲染、检测与识别调用间检查。隔离模式由主进程额外计时，首页含子进程模型初始化和解析，收到完整页后重置，转发输出所阻塞的时间不计入父进程计时 |
 | `--max-mib` / `--max-pages` | 默认 64 MiB / 500 页。先限制源文件大小，再解析和检查页数。文件字节上限无法限制 PDF 内部解压膨胀 |
-| `--dpi` | 默认 150，范围 72–300。PDF 渲染页和 JPEG 最多 2,400 万像素，单边不超过 16,384。超限可降低 PDF DPI |
+| `--dpi` | 默认 150，范围 72–300。PDF 渲染内置自适应降 DPI 预算（Tiny 默认 1,000 万像素、Small 1,600 万像素，单边不超过 16,384），超大档案页自动平滑降至安全 DPI（记录于 `audit.json` 的 `effective_dpi`），不再因超像素直接报错 |
 | 大 PNG | 超过 1,200 万像素时要求非交错、单帧且不超过 1 亿像素。逐行做面积平均，缩至不超过 600 万像素。细字可能丢失 |
-| 检测与识别 | Tiny / Small 的检测长边上限为 1,088 / 1,440。每页最多 1,500 个候选区域，裁切长边最多 2,048。限制超过阈值的页会报错 |
-| `--review-below` | 行均分默认阈值 0.90。最弱字符低于 0.50、检测分低于 0.60、过高的窄行或空文本也触发复核。分数未校准为正确概率 |
+| 检测与识别 | Tiny / Small 的检测长边上限为 1,280 / 1,600；密集小字页自动触发 2 段重叠高分辨率切片检测 + NMS。每页最多 3,000 个候选区域，裁切使用双线性插值 |
+| `--force-ocr` / `--no-formula` / `--keep-headers` | 默认原生清晰 PDF 走原生文本 + 2D 矢量公式快路径（缺字 Type-1 数学自动高 DPI 局部视觉 MFR）；`--force-ocr` 强制整页视觉 OCR，`--no-formula` 关闭 Pix2Text-MFR-1.5，`--keep-headers` 在 `document.md` 中保留页眉页脚与页码 |
+| `--review-below` | 行均分默认阈值 0.90。最弱字符低于 0.50、检测分低于 0.60、过高的窄行或空文本也触发复核。复核信息写入 `audit.json`/`document.txt`/`review.html`，不污染 `document.md` 正文 |
 | `--diffusion-retries` | 每页最多对前 4 个符合条件的存疑裁切做去噪重读，单个裁切不超过 512,000 像素。设为 0 关闭，最多 32 |
 
 [Windows Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 的 `--cpu-percent` 和 `--commit-limit-mib` 都需显式开启。[CPU 硬配额](https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-jobobject_cpu_rate_control_information)限制进程组能消费的整机 CPU 时间，处理器频率、睿频和散热取决于硬件及系统电源策略。提交内存上限与常驻内存 RSS 口径不同。隔离模式每个进程按 `floor(参数 / jobs)` MiB 单独限额，包括主进程。两个工作进程给 1,024 MiB 时，单个进程上限为 512 MiB，还应为主进程和系统留出额外空间。Linux 上由外部 [cgroup 或容器配额](https://docs.docker.com/engine/containers/resource_constraints/)限制整体 CPU 和内存，本次只在 Windows 实测。

@@ -2,6 +2,7 @@
 //! with Myers Diff Consensus Entropy, Active Foveation, Counterfactual Grounding ΔV,
 //! and Neuro-Symbolic Constraints.
 pub mod consensus;
+pub mod formula_ort;
 pub mod ppocr_ort;
 pub mod ppocr_v6;
 pub mod trocr_candle;

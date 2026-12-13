@@ -85,6 +85,27 @@ fn assets(tiny: bool) -> &'static [Asset; 3] {
     }
 }
 
+const FORMULA: [Asset; 3] = [
+    Asset {
+        name: "pix2text-mfr-1.5/encoder_model.onnx",
+        url: "https://huggingface.co/breezedeus/pix2text-mfr-1.5/resolve/1cef9f0bdcd6a4c63df7de1311fb0894593340cc/encoder_model.onnx",
+        sha: "080a3f660f08bc9ebcacdd96e34be6b6400f8c7e62d7cd0dd8251badc37f610b",
+        bytes: 87_510_770,
+    },
+    Asset {
+        name: "pix2text-mfr-1.5/decoder_model.onnx",
+        url: "https://huggingface.co/breezedeus/pix2text-mfr-1.5/resolve/1cef9f0bdcd6a4c63df7de1311fb0894593340cc/decoder_model.onnx",
+        sha: "917deb98e91a0453c5f234f58a0f32f9fb037de8527c7eb4ed394daf9e692f2a",
+        bytes: 32_026_253,
+    },
+    Asset {
+        name: "pix2text-mfr-1.5/tokenizer.json",
+        url: "https://huggingface.co/breezedeus/pix2text-mfr-1.5/resolve/1cef9f0bdcd6a4c63df7de1311fb0894593340cc/tokenizer.json",
+        sha: "4ffbeb2143e6a38324bb6111b7a8109530d38a076a8439aa5777535f0a32758a",
+        bytes: 113_168,
+    },
+];
+
 const LEGACY: [Asset; 4] = [
     Asset {
         name: "trocr-small-printed/model.safetensors",
@@ -208,10 +229,19 @@ fn install(root: &Path, asset: &Asset, extracted: Option<(&str, &str)>) -> Resul
 }
 
 pub fn setup(root: &Path, tiny: bool, legacy: bool) -> Result<()> {
+    setup_with_formula(root, tiny, legacy, false)
+}
+
+pub fn setup_with_formula(root: &Path, tiny: bool, legacy: bool, formula: bool) -> Result<()> {
     let rt = runtime()?;
     install(root, &rt.archive, Some((rt.member, rt.sha)))?;
     for asset in assets(tiny) {
         install(root, asset, None)?;
+    }
+    if formula {
+        for asset in &FORMULA {
+            install(root, asset, None)?;
+        }
     }
     if legacy {
         for asset in &LEGACY {
@@ -233,6 +263,27 @@ pub(crate) struct OcrPaths {
     pub detector: PathBuf,
     pub recognizer: PathBuf,
     pub dictionary: PathBuf,
+}
+
+#[derive(Debug, Clone)]
+pub struct FormulaPaths {
+    pub encoder: PathBuf,
+    pub decoder: PathBuf,
+    pub tokenizer: PathBuf,
+}
+
+/// Returns verified Pix2Text-MFR-1.5 paths if installed in cache (never hits network).
+pub fn formula_paths_if_present(root: &Path) -> Option<FormulaPaths> {
+    for asset in &FORMULA {
+        if verify(&root.join(asset.name), asset.sha).is_err() {
+            return None;
+        }
+    }
+    Some(FormulaPaths {
+        encoder: root.join(FORMULA[0].name),
+        decoder: root.join(FORMULA[1].name),
+        tokenizer: root.join(FORMULA[2].name),
+    })
 }
 
 pub(crate) fn ocr_paths(root: &Path, tiny: bool) -> Result<OcrPaths> {

@@ -44,11 +44,14 @@ enum Commands {
         #[arg(long)]
         tiny: bool,
     },
-    /// Download and verify pinned PP-OCRv6 Small and ONNX Runtime for offline use
+    /// Download and verify pinned PP-OCRv6 Small, ONNX Runtime, and optional formula weights
     Setup {
         /// Install the lower-cost Tiny model pair instead of Small
         #[arg(long)]
         tiny: bool,
+        /// Also download and verify Pix2Text-MFR-1.5 ONNX for visual LaTeX formula recognition
+        #[arg(long)]
+        formula: bool,
         /// Also provision the English experimental dual-model pipeline
         #[arg(long)]
         legacy: bool,
@@ -201,11 +204,25 @@ fn main() -> Result<std::process::ExitCode> {
             let white = RgbImage::from_pixel(320, 48, Rgb([255; 3]));
             ocr.detect(&white)?;
             ocr.recognize(&white)?;
-            println!("OK: PP-OCRv6 {} detector + recognizer, ORT 1.31 CPU, {}", if tiny { "Tiny" } else { "Small" }, root.display());
+            let formula_status = if ocr.has_formula_model() {
+                "Pix2Text-MFR-1.5 formula ONNX enabled"
+            } else {
+                "formula ONNX not installed (run `forensic-pdf setup --formula`)"
+            };
+            println!(
+                "OK: PP-OCRv6 {} detector + recognizer, {}, ORT 1.31 CPU, {}",
+                if tiny { "Tiny" } else { "Small" },
+                formula_status,
+                root.display()
+            );
         }
-        Commands::Setup { tiny, legacy } => {
+        Commands::Setup {
+            tiny,
+            formula,
+            legacy,
+        } => {
             let root = neural_tribunal::default_cache_dir();
-            neural_tribunal::weights::setup(&root, tiny, legacy)?;
+            neural_tribunal::weights::setup_with_formula(&root, tiny, legacy, formula)?;
             println!("Verified model files in {}", root.display());
         }
         Commands::Synth { output_dir } => {

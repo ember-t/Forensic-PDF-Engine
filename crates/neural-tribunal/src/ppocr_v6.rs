@@ -1,10 +1,11 @@
 //! In-process PP-OCRv6. The DB map is grouped into oriented text lines.
 //! Geometry and CTC decoding here are independent of the Python PaddleOCR pipeline.
-use crate::weights::ocr_paths;
+use crate::formula_ort::{FormulaPrediction, FormulaRecognizer};
+use crate::weights::{formula_paths_if_present, ocr_paths};
 use anyhow::{ensure, Context, Result};
 use doc_ir::BBoxNorm;
 use image::{
-    imageops::{resize, FilterType},
+    imageops::{crop_imm, resize, FilterType},
     Rgb, RgbImage,
 };
 use ndarray::Array4;
@@ -14,6 +15,7 @@ use std::path::Path;
 pub struct PageOcr {
     detector: Session,
     recognizer: Session,
+    formula: Option<FormulaRecognizer>,
     vocab: Vec<char>,
     tiny: bool,
 }
@@ -36,24 +38,48 @@ pub struct Detection {
 }
 
 impl Detection {
+    /// Bilinear deskewed crop of the detected line box (eliminates nearest-neighbor aliasing
+    /// on skewed archival scans and tiny fonts).
     pub fn crop(&self, img: &RgbImage) -> RgbImage {
         let (sin, cos) = self.angle.to_radians().sin_cos();
         let (width, height) = self.size;
         let scale = (2048.0 / width.max(height)).min(1.);
         let (w, h) = (
-            (width * scale).ceil() as u32,
-            (height * scale).ceil() as u32,
+            (width * scale).ceil().max(1.0) as u32,
+            (height * scale).ceil().max(1.0) as u32,
         );
+        let (iw, ih) = (img.width() as i32, img.height() as i32);
         RgbImage::from_fn(w, h, |x, y| {
             let u = (x as f32 + 0.5) / scale - width / 2.;
             let v = (y as f32 + 0.5) / scale - height / 2.;
-            let sx = self.center.0 + u * cos - v * sin;
-            let sy = self.center.1 + u * sin + v * cos;
-            if sx < 0. || sy < 0. || sx >= img.width() as f32 || sy >= img.height() as f32 {
-                Rgb([255; 3])
-            } else {
-                *img.get_pixel(sx as u32, sy as u32)
+            let sx = self.center.0 + u * cos - v * sin - 0.5;
+            let sy = self.center.1 + u * sin + v * cos - 0.5;
+            if sx < -0.5 || sy < -0.5 || sx >= iw as f32 - 0.5 || sy >= ih as f32 - 0.5 {
+                return Rgb([255; 3]);
             }
+            let x0 = sx.floor() as i32;
+            let y0 = sy.floor() as i32;
+            let fx = (sx - x0 as f32).clamp(0.0, 1.0);
+            let fy = (sy - y0 as f32).clamp(0.0, 1.0);
+            let sample = |px: i32, py: i32| -> [f32; 3] {
+                if px < 0 || py < 0 || px >= iw || py >= ih {
+                    [255.0, 255.0, 255.0]
+                } else {
+                    let p = img.get_pixel(px as u32, py as u32).0;
+                    [p[0] as f32, p[1] as f32, p[2] as f32]
+                }
+            };
+            let c00 = sample(x0, y0);
+            let c10 = sample(x0 + 1, y0);
+            let c01 = sample(x0, y0 + 1);
+            let c11 = sample(x0 + 1, y0 + 1);
+            let mut out = [255u8; 3];
+            for ch in 0..3 {
+                let top = c00[ch] * (1.0 - fx) + c10[ch] * fx;
+                let bot = c01[ch] * (1.0 - fx) + c11[ch] * fx;
+                out[ch] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
+            }
+            Rgb(out)
         })
     }
 }
@@ -66,11 +92,27 @@ impl PageOcr {
     }
 
     /// ORT permits one Environment per process. Create a separate mutable
-    /// session pair for each worker against that shared environment.
+    /// session pair (and optional Pix2Text-MFR-1.5 formula recognizer) for each worker
+    /// against that shared environment.
     pub fn load_workers(root: &Path, threads: usize, tiny: bool, jobs: usize) -> Result<Vec<Self>> {
+        Self::load_workers_with_formula(root, threads, tiny, jobs, true)
+    }
+
+    pub fn load_workers_with_formula(
+        root: &Path,
+        threads: usize,
+        tiny: bool,
+        jobs: usize,
+        enable_formula: bool,
+    ) -> Result<Vec<Self>> {
         ensure!((1..=4).contains(&jobs), "jobs must be 1..4");
         ensure!((1..=32).contains(&threads), "threads must be 1..32");
         let paths = ocr_paths(root, tiny)?;
+        let formula_paths = if enable_formula {
+            formula_paths_if_present(root)
+        } else {
+            None
+        };
         let env = ort::init_from(&paths.runtime)?
             .with_telemetry(false)
             .with_name("forensic-pdf")
@@ -93,9 +135,14 @@ impl PageOcr {
         let vocab = dictionary(&std::fs::read_to_string(paths.dictionary)?, tiny)?;
         (0..jobs)
             .map(|_| {
+                let formula = match &formula_paths {
+                    Some(fp) => Some(FormulaRecognizer::load_with_env(&env, fp, threads)?),
+                    None => None,
+                };
                 Ok(Self {
                     detector: open(&paths.detector).context("load PP-OCRv6 detector")?,
                     recognizer: open(&paths.recognizer).context("load PP-OCRv6 recognizer")?,
+                    formula,
                     vocab: vocab.clone(),
                     tiny,
                 })
@@ -103,10 +150,21 @@ impl PageOcr {
             .collect()
     }
 
+    pub fn has_formula_model(&self) -> bool {
+        self.formula.is_some()
+    }
+
+    pub fn recognize_formula(&mut self, crop: &RgbImage) -> Result<Option<FormulaPrediction>> {
+        match &mut self.formula {
+            Some(mfr) => Ok(Some(mfr.recognize(crop, 256)?)),
+            None => Ok(None),
+        }
+    }
+
     pub fn detect(&mut self, image: &RgbImage) -> Result<Vec<Detection>> {
         let (w, h) = image.dimensions();
         ensure!(w != 0 && h != 0, "empty page");
-        let limit = if self.tiny { 1088. } else { 1440. };
+        let limit = if self.tiny { 1280. } else { 1600. };
         let ratio = (limit / w.max(h) as f32).clamp(0., 2.);
         let side = |v: u32| ((v as f32 * ratio / 32.).round() as u32).max(1) * 32;
         let (dw, dh) = (side(w), side(h));
@@ -133,8 +191,58 @@ impl PageOcr {
             dh as usize,
             w,
             h,
-            if self.tiny { 0.40 } else { 0.45 },
+            if self.tiny { 0.36 } else { 0.40 },
         )
+    }
+
+    /// Adaptive multi-scale detection: when a tall/dense page has tiny text whose median box height
+    /// approaches the DB detector's downscaling floor, runs a 2-tile vertical high-res pass and
+    /// merges results via NMS to recover tiny footnotes and dense columns.
+    pub fn detect_adaptive(&mut self, image: &RgbImage) -> Result<Vec<Detection>> {
+        let base = self.detect(image)?;
+        let (w, h) = image.dimensions();
+        let limit = if self.tiny { 1280 } else { 1600 };
+        if h <= limit + 200 || base.is_empty() {
+            return Ok(base);
+        }
+        let mut heights: Vec<f32> = base.iter().map(|d| d.bbox.height()).collect();
+        heights.sort_by(|a, b| a.total_cmp(b));
+        let median_h_norm = heights[heights.len() / 2];
+        let median_h_px = median_h_norm * h as f32;
+        // Trigger 2x vertical tiling only when text is genuinely small relative to detector scale
+        if median_h_px >= 24.0 && median_h_norm >= 0.015 {
+            return Ok(base);
+        }
+
+        let overlap = (h / 12).clamp(32, 160);
+        let mid = h / 2;
+        let tiles = [
+            (0u32, (mid + overlap).min(h)),
+            (mid.saturating_sub(overlap), h),
+        ];
+
+        let mut merged = base;
+        for (y0, y1) in tiles {
+            let th = y1.saturating_sub(y0);
+            if th < 64 {
+                continue;
+            }
+            let tile = crop_imm(image, 0, y0, w, th).to_image();
+            if let Ok(dets) = self.detect(&tile) {
+                for mut d in dets {
+                    let y_off = y0 as f32;
+                    d.center.1 += y_off;
+                    d.bbox = BBoxNorm::new(
+                        d.bbox.x0,
+                        (d.bbox.y0 * th as f32 + y_off) / h as f32,
+                        d.bbox.x1,
+                        (d.bbox.y1 * th as f32 + y_off) / h as f32,
+                    );
+                    merged.push(d);
+                }
+            }
+        }
+        Ok(nms_detections(merged))
     }
 
     pub fn recognize(&mut self, crop: &RgbImage) -> Result<Recognition> {
@@ -163,6 +271,33 @@ impl PageOcr {
             &self.vocab,
         )
     }
+}
+
+fn nms_detections(mut dets: Vec<Detection>) -> Vec<Detection> {
+    dets.sort_by(|a, b| {
+        b.score
+            .total_cmp(&a.score)
+            .then_with(|| (b.bbox.width() * b.bbox.height()).total_cmp(&(a.bbox.width() * a.bbox.height())))
+    });
+    let mut keep: Vec<Detection> = Vec::with_capacity(dets.len());
+    'outer: for d in dets {
+        let da = (d.bbox.width() * d.bbox.height()).max(1e-7);
+        for k in &keep {
+            let iou = d.bbox.iou(&k.bbox);
+            if iou >= 0.42 {
+                continue 'outer;
+            }
+            // Also suppress tiny fragment heavily contained inside a wider kept box on the same line
+            let ix = (d.bbox.x1.min(k.bbox.x1) - d.bbox.x0.max(k.bbox.x0)).max(0.0);
+            let iy = (d.bbox.y1.min(k.bbox.y1) - d.bbox.y0.max(k.bbox.y0)).max(0.0);
+            let contain = (ix * iy) / da;
+            if contain >= 0.72 && (d.bbox.height() <= k.bbox.height() * 1.35) {
+                continue 'outer;
+            }
+        }
+        keep.push(d);
+    }
+    keep
 }
 
 // Only for the SHA-256 pinned inference.yml. Each item is a single Unicode scalar,
@@ -262,7 +397,7 @@ fn components(
             k += 1;
         }
         let score = (sum / k as f64) as f32;
-        if k < 9 || score < threshold {
+        if k < 5 || score < threshold {
             continue;
         }
         let (cx, cy) = ((mx / k as f64) as f32, (my / k as f64) as f32);
@@ -288,10 +423,10 @@ fn components(
             b = b.max(v);
         }
         let (width, height) = (r - l + sx, b - t + sy);
-        if width < 3. * sx || height < 3. * sy {
+        if width < 2. * sx || height < 2. * sy {
             continue;
         }
-        let margin = 1.4 * width * height / (2. * (width + height));
+        let margin = (1.55 * width * height / (2. * (width + height))).max(2.0);
         let size = (width + 2. * margin, height + 2. * margin);
         let x = (cx + 0.5) * sx + ((l + r) * cos - (t + b) * sin) * 0.5;
         let y = (cy + 0.5) * sy + ((l + r) * sin + (t + b) * cos) * 0.5;
@@ -305,7 +440,7 @@ fn components(
             center: (x, y),
             size,
         });
-        ensure!(lines.len() <= 1500, "too many text regions on one page");
+        ensure!(lines.len() <= 3000, "too many text regions on one page");
     }
     // Group by row before ordering columns. Avoid a non-transitive tolerance comparator.
     lines.sort_by(|a, b| a.center.1.total_cmp(&b.center.1));

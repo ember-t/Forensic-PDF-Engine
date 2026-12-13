@@ -20,6 +20,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
+pub mod native_math;
+pub use native_math::{reconstruct_native_page_lines, NativeLineFragment, NativeSpanKind};
+
 /// Captured vector glyph outline instance (for outlined/curved text PDFs).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VectorGlyphInstance {
@@ -36,12 +39,20 @@ pub struct VectorGlyphCluster {
     pub occurrences: Vec<BBoxNorm>,
 }
 
-/// Captured native glyph run record for CMap poisoning audit.
+/// Captured native glyph run record for CMap poisoning audit and lossless native text/math reconstruction.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NativeGlyphAudit {
     pub char_code: u32,
     pub unicode_text: Option<String>,
     pub bbox_norm: BBoxNorm,
+    #[serde(default)]
+    pub font_size_pt: f32,
+    #[serde(default)]
+    pub baseline_y_norm: f32,
+    #[serde(default)]
+    pub angle_deg: f32,
+    #[serde(default)]
+    pub is_invisible: bool,
 }
 
 /// Extracted JBIG2 structure metadata if present in PDF XObjects.
@@ -68,6 +79,59 @@ pub struct ForensicPageAssets {
     pub vector_glyphs: Vec<VectorGlyphInstance>,
     pub vector_clusters: Vec<VectorGlyphCluster>,
     pub text_line_regions: Vec<BBoxNorm>,
+    pub native_glyphs: Vec<NativeGlyphAudit>,
+    pub horizontal_rules: Vec<BBoxNorm>,
+    pub vertical_rules: Vec<BBoxNorm>,
+    pub max_raster_page_coverage: f32,
+    pub invisible_glyph_count: usize,
+}
+
+impl ForensicPageAssets {
+    /// True when the page is a genuine born-digital PDF with a clean, visible Unicode text layer
+    /// (not a scanned image with an invisible OCR layer and not CMap-poisoned).
+    pub fn is_native_text_reliable(&self) -> bool {
+        let visible = self.native_glyphs.iter().filter(|g| !g.is_invisible).count();
+        if visible < 12 {
+            return false;
+        }
+        // Reject pages where most glyphs are invisible (typical of scanned PDFs with embedded OCR)
+        if self.invisible_glyph_count * 2 >= visible {
+            return false;
+        }
+        // Reject scanned pages dominated by a full-page raster image or MRC stencil mask
+        if !self.mrc_foreground_masks.is_empty() || self.max_raster_page_coverage >= 0.72 {
+            return false;
+        }
+        // Reject poisoned CMaps or vector-outlined text pages
+        if self.cmap_poison_score >= 0.14 || self.species == PdfSpecies::PoisonedLogic {
+            return false;
+        }
+        // Ensure the majority of visible glyphs map to valid non-PUA Unicode
+        let valid_unicode = self
+            .native_glyphs
+            .iter()
+            .filter(|g| !g.is_invisible)
+            .filter(|g| {
+                g.unicode_text.as_deref().is_some_and(|s| {
+                    !s.is_empty()
+                        && !s.chars().any(|c| {
+                            c == '\u{FFFD}' || ('\u{E000}'..='\u{F8FF}').contains(&c)
+                        })
+                })
+            })
+            .count();
+        (valid_unicode as f32 / visible as f32) >= 0.78
+    }
+
+    /// Reconstruct structured native text lines, column/cell fragments, and 2D math spans.
+    pub fn extract_native_lines(&self) -> Vec<NativeLineFragment> {
+        reconstruct_native_page_lines(
+            &self.native_glyphs,
+            &self.horizontal_rules,
+            self.page_width_pt,
+            self.page_height_pt,
+        )
+    }
 }
 
 /// Main pure-Rust PDF forensic unpacker built on `hayro-*`.
@@ -121,6 +185,15 @@ impl PdfForensicUnpacker {
         Ok(device.finalize())
     }
 
+    /// Query raw PDF page dimensions in points `(width_pt, height_pt)`.
+    pub fn page_dimensions_pt(&self, page_index: usize) -> Result<(f32, f32)> {
+        let pages = self.pdf.pages();
+        let page = pages
+            .get(page_index)
+            .ok_or_else(|| anyhow!("page index {} out of range", page_index))?;
+        Ok(page.render_dimensions())
+    }
+
     /// Render the full page via `hayro` at the specified DPI (default 150-200 DPI) into an `RgbImage`.
     pub fn render_page_rgb(&self, page_index: usize, dpi: f32) -> Result<RgbImage> {
         let pages = self.pdf.pages();
@@ -128,7 +201,7 @@ impl PdfForensicUnpacker {
             .get(page_index)
             .ok_or_else(|| anyhow!("page index {} out of range", page_index))?;
 
-        let (w,h) = page.render_dimensions();
+        let (w, h) = page.render_dimensions();
         let scale = checked_scale(w, h, dpi)?;
         let cache = RenderCache::new();
         let interp_settings = InterpreterSettings::default();
@@ -145,6 +218,41 @@ impl PdfForensicUnpacker {
             },
         );
         Ok(pixmap_to_rgb(&pixmap))
+    }
+
+    /// Render the full page while automatically clamping DPI when the page's physical dimensions
+    /// would exceed `max_pixels` or `max_side`. Eliminates oversized-page failures on giant archival scans.
+    /// Returns `(rendered_rgb, effective_dpi)`.
+    pub fn render_page_rgb_adaptive(
+        &self,
+        page_index: usize,
+        target_dpi: f32,
+        max_pixels: u64,
+        max_side: u32,
+    ) -> Result<(RgbImage, f32)> {
+        let pages = self.pdf.pages();
+        let page = pages
+            .get(page_index)
+            .ok_or_else(|| anyhow!("page index {} out of range", page_index))?;
+
+        let (w, h) = page.render_dimensions();
+        let eff_dpi = effective_dpi_for_budget(w, h, target_dpi, max_pixels, max_side)?;
+        let scale = checked_scale(w, h, eff_dpi)?;
+        let cache = RenderCache::new();
+        let interp_settings = InterpreterSettings::default();
+        let render_settings = RenderSettings::default();
+        let pixmap = render(
+            page,
+            &cache,
+            &interp_settings,
+            &render_settings,
+            &PixmapSettings {
+                x_scale: scale,
+                y_scale: scale,
+                bg_color: WHITE,
+            },
+        );
+        Ok((pixmap_to_rgb(&pixmap), eff_dpi))
     }
 
     /// On-demand 600–800 DPI local lossless rasterization of a normalized page region.
@@ -204,6 +312,43 @@ impl PdfForensicUnpacker {
     }
 }
 
+/// Compute the highest DPI <= `target_dpi` whose rasterized dimensions fit within
+/// `max_pixels` (<= 24 MP) and `max_side` (<= 16384 px) while keeping both sides >= 1 px.
+pub fn effective_dpi_for_budget(
+    w_pt: f32,
+    h_pt: f32,
+    target_dpi: f32,
+    max_pixels: u64,
+    max_side: u32,
+) -> Result<f32> {
+    anyhow::ensure!(
+        w_pt.is_finite() && h_pt.is_finite() && w_pt > 0.0 && h_pt > 0.0 && target_dpi.is_finite() && target_dpi > 0.0,
+        "invalid PDF page dimensions ({w_pt}x{h_pt}) or DPI ({target_dpi})"
+    );
+    let cap_pixels = (max_pixels.min(24_000_000).max(16_384)) as f64;
+    let cap_side = (max_side.min(16384).max(128)) as f64;
+    let mut scale = (target_dpi / 72.0) as f64;
+    let wf = w_pt as f64;
+    let hf = h_pt as f64;
+
+    // Clamp by single-side cap with tiny safety margin against floor/ceil edge cases
+    let max_dim = wf.max(hf);
+    if max_dim * scale > cap_side {
+        scale = (cap_side / max_dim) * 0.995;
+    }
+    // Clamp by total pixel area cap
+    if (wf * scale) * (hf * scale) > cap_pixels {
+        scale = (cap_pixels / (wf * hf)).sqrt() * 0.995;
+    }
+    // Ensure smallest side stays >= 1 pixel if physically possible
+    let eff_dpi = (scale * 72.0) as f32;
+    anyhow::ensure!(
+        (w_pt * (eff_dpi / 72.0)).floor() >= 1.0 && (h_pt * (eff_dpi / 72.0)).floor() >= 1.0,
+        "extreme aspect ratio PDF page ({w_pt}x{h_pt} pt) cannot fit within pixel budget"
+    );
+    Ok(eff_dpi.min(target_dpi))
+}
+
 // Hayro casts each scaled dimension to u16 before allocating the render context.
 // Validate first to avoid truncation, zero-sized targets and excessive allocations.
 fn checked_scale(w: f32, h: f32, dpi: f32) -> Result<f32> {
@@ -241,6 +386,10 @@ struct ForensicDevice {
     jbig2_streams: Vec<Jbig2StreamInfo>,
     vector_glyphs: Vec<VectorGlyphInstance>,
     native_glyphs: Vec<NativeGlyphAudit>,
+    horizontal_rules: Vec<BBoxNorm>,
+    vertical_rules: Vec<BBoxNorm>,
+    max_raster_page_coverage: f32,
+    invisible_glyph_count: usize,
     has_stencil_mask: bool,
     has_low_res_bg: bool,
     has_jbig2: bool,
@@ -257,6 +406,10 @@ impl ForensicDevice {
             jbig2_streams: Vec::new(),
             vector_glyphs: Vec::new(),
             native_glyphs: Vec::new(),
+            horizontal_rules: Vec::new(),
+            vertical_rules: Vec::new(),
+            max_raster_page_coverage: 0.0,
+            invisible_glyph_count: 0,
             has_stencil_mask: false,
             has_low_res_bg: false,
             has_jbig2: false,
@@ -350,6 +503,11 @@ impl ForensicDevice {
             vector_glyphs: self.vector_glyphs,
             vector_clusters,
             text_line_regions,
+            native_glyphs: self.native_glyphs,
+            horizontal_rules: self.horizontal_rules,
+            vertical_rules: self.vertical_rules,
+            max_raster_page_coverage: self.max_raster_page_coverage,
+            invisible_glyph_count: self.invisible_glyph_count,
         }
     }
 }
@@ -362,6 +520,25 @@ impl<'a> Device<'a> for ForensicDevice {
         let bb = tpath.bounding_box();
         let w = bb.width() as f32;
         let h = bb.height() as f32;
+
+        // Capture horizontal and vertical vector rules (table borders, Booktabs rules, math fraction bars)
+        if w >= 5.0 && h <= 3.5 && w / h.max(0.2) >= 4.0 {
+            let bbox_norm = BBoxNorm::new(
+                (bb.x0 as f32) / self.page_w,
+                (bb.y0 as f32) / self.page_h,
+                (bb.x1 as f32) / self.page_w,
+                ((bb.y1 as f32).max(bb.y0 as f32 + 0.5)) / self.page_h,
+            );
+            self.horizontal_rules.push(bbox_norm);
+        } else if h >= 8.0 && w <= 3.5 && h / w.max(0.2) >= 4.0 {
+            let bbox_norm = BBoxNorm::new(
+                (bb.x0 as f32) / self.page_w,
+                (bb.y0 as f32) / self.page_h,
+                ((bb.x1 as f32).max(bb.x0 as f32 + 0.5)) / self.page_w,
+                (bb.y1 as f32) / self.page_h,
+            );
+            self.vertical_rules.push(bbox_norm);
+        }
 
         // Filter glyph-sized vector shapes (excluding page frames/backgrounds or hairline table rules)
         if w >= 1.2 && w <= 65.0 && h >= 4.0 && h <= 65.0 && bb.area() > 6.0 {
@@ -399,36 +576,81 @@ impl<'a> Device<'a> for ForensicDevice {
         &mut self,
         glyph_run: &GlyphRun<'_, 'a>,
         props: DrawProps<'a>,
-        _draw_mode: &DrawMode,
+        draw_mode: &DrawMode,
     ) {
-        for g in glyph_run.glyphs() {
+        let is_invisible = matches!(draw_mode, DrawMode::Invisible);
+        let glyphs = glyph_run.glyphs();
+        // Precompute transforms: hayro scales each PositionedGlyph transform by 1 / UNITS_PER_EM (1/1000),
+        // so multiplying the linear scale by 1000.0 recovers the exact PDF point size.
+        let mut coords: Vec<(f32, f32, f32, f32, f32)> = Vec::with_capacity(glyphs.len());
+        for g in glyphs {
             let tr = props.transform * g.transform();
             let c = tr.as_coeffs();
-            let font_sz = (c[0].hypot(c[1]).max(c[2].hypot(c[3])) as f32).clamp(6.0, 72.0);
+            let scale_x = c[0].hypot(c[1]) as f32;
+            let scale_y = c[2].hypot(c[3]) as f32;
+            let font_sz = (scale_y.max(scale_x) * 1000.0).clamp(1.5, 240.0);
             let gx = c[4] as f32;
             let gy = c[5] as f32;
-            let adv = 0.62 * font_sz;
+            let angle_deg = (c[1].atan2(c[0]) as f32).to_degrees();
+            coords.push((gx, gy, font_sz, scale_x, angle_deg));
+        }
+
+        for (i, g) in glyphs.iter().enumerate() {
+            let (gx, gy, font_sz, scale_x, angle_deg) = coords[i];
+            let metric_adv = match &**g {
+                hayro_interpret::font::Glyph::Outline(og) => og.advance_width().map(|u| u * scale_x),
+                hayro_interpret::font::Glyph::Type3(tg) => tg.advance_width().map(|u| u * scale_x),
+            };
+            let mut adv = metric_adv
+                .filter(|&w| w.is_finite() && w >= font_sz * 0.08 && w <= font_sz * 2.2)
+                .unwrap_or(0.54 * font_sz);
+            if metric_adv.is_none() {
+                if let Some(&(nx, ny, _, _, _)) = coords.get(i + 1) {
+                    let dx = nx - gx;
+                    let dy = (ny - gy).abs();
+                    if dy <= font_sz * 0.25 && dx >= font_sz * 0.14 && dx <= font_sz * 1.45 {
+                        adv = dx;
+                    }
+                }
+            }
 
             let unicode_text = g.as_unicode().map(|bf| match bf {
                 BfString::Char(ch) => ch.to_string(),
                 BfString::String(s) => s,
             });
 
+            if is_invisible {
+                self.invisible_glyph_count += 1;
+            }
+
             let bbox_norm = BBoxNorm::new(
                 gx / self.page_w,
-                (gy - font_sz * 0.9) / self.page_h,
-                (gx + adv.max(font_sz * 0.45)) / self.page_w,
-                (gy + font_sz * 0.25) / self.page_h,
+                (gy - font_sz * 0.85) / self.page_h,
+                (gx + adv.max(font_sz * 0.12)) / self.page_w,
+                (gy + font_sz * 0.22) / self.page_h,
             );
             self.native_glyphs.push(NativeGlyphAudit {
                 char_code: g.char_code(),
                 unicode_text,
                 bbox_norm,
+                font_size_pt: font_sz,
+                baseline_y_norm: (gy / self.page_h).clamp(0.0, 1.0),
+                angle_deg,
+                is_invisible,
             });
         }
     }
 
-    fn draw_image(&mut self, image: Image<'a, '_>, _props: ImageDrawProps<'a>) {
+    fn draw_image(&mut self, image: Image<'a, '_>, props: ImageDrawProps<'a>) {
+        // Compute fraction of page area covered by this drawn image
+        let c = props.transform.as_coeffs();
+        let img_w_pt = c[0].hypot(c[1]) as f32;
+        let img_h_pt = c[2].hypot(c[3]) as f32;
+        let area_frac = ((img_w_pt * img_h_pt) / (self.page_w * self.page_h).max(1.0)).clamp(0.0, 1.0);
+        if area_frac > self.max_raster_page_coverage {
+            self.max_raster_page_coverage = area_frac;
+        }
+
         match image {
             Image::Stencil(s) => {
                 self.has_stencil_mask = true;
@@ -639,6 +861,16 @@ mod tests {
             assert!(checked_scale(w, 100., 200.).is_err());
         }
         assert!(checked_scale(5000., 5000., 72.).is_err());
+    }
+
+    #[test]
+    fn adaptive_dpi_clamps_oversized_archival_pages_safely() {
+        // Giant archival scan: 2800 x 3600 pt at 150 DPI would be 5833 x 7500 = 43.75 MP (> 24 MP!)
+        let eff = effective_dpi_for_budget(2800.0, 3600.0, 150.0, 16_000_000, 12_000).unwrap();
+        assert!(eff < 150.0 && eff > 60.0, "expected adaptive downscale, got {eff}");
+        assert!(checked_scale(2800.0, 3600.0, eff).is_ok());
+        let px = (2800.0 * eff / 72.0) * (3600.0 * eff / 72.0);
+        assert!(px <= 16_000_000.0);
     }
 
     fn testbed_dir() -> bench_synth::TempDir {

@@ -56,6 +56,9 @@ impl Worker {
             ("--row-order", opts.row_order),
             ("--stream-lines", opts.stream_lines),
             ("--stream-only", opts.stream_only),
+            ("--force-ocr", opts.force_ocr),
+            ("--no-formula", opts.no_formula),
+            ("--keep-headers", opts.keep_headers),
         ] {
             if enabled {
                 cmd.arg(key);

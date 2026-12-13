@@ -826,6 +826,7 @@ dependencies = [
  "image",
  "neural-tribunal",
  "pdf-forensics",
+ "pdf-writer",
  "png",
  "render-verifier",
  "serde",
